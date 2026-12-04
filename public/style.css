@@ -794,6 +794,100 @@ input:focus, select:focus, textarea:focus {
 .toast.toast-success { background: #15803d; }
 .toast.toast-error { background: #b91c1c; }
 
+.badge-red { background: var(--red-soft); color: #991b1b; }
+.stat-red .stat-value { color: var(--red); }
+
+.cust-order-card.is-error {
+  border-color: #fca5a5;
+  border-left: 4px solid var(--red);
+  background: #fff5f5;
+}
+.orders-table tr.row-error { background: #fef2f2; }
+
+.error-callout {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.calc-box {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+.calc-rate-info {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.checkbox-inline input { width: auto; }
+
+.paid-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+}
+.paid-toggle-btn.paid {
+  background: #dbeafe;
+  border-color: #60a5fa;
+  color: #1e40af;
+}
+
+.qr-pay-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.qr-img {
+  width: 240px;
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 6px;
+}
+.qr-details {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 13px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qr-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
 @keyframes slideIn {
   from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: translateY(0); }

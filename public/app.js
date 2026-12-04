@@ -6,7 +6,17 @@ const state = {
   mgrSubtab: 'orders', // 'orders' | 'team' | 'settings'
   token: localStorage.getItem('p3d_token') || '',
   session: null,
-  settings: { companyName: '3D Print Studio', announcement: '', defaultMaterials: 'PLA,PETG,ABS,Resin,TPU' },
+  settings: {
+    companyName: '3D Print Studio',
+    announcement: '',
+    defaultMaterials: 'PLA,PETG,ABS,Resin,TPU',
+    bankCode: '',
+    bankAccountNo: '',
+    bankAccountName: '',
+    pricePerGram: 1500,
+    pricePerHour: 10000,
+    baseFee: 0
+  },
   classes: [],
   publicOrders: [],
   mgrOrders: [],
@@ -18,6 +28,25 @@ const state = {
   driveRows: [{ fileName: '', driveLink: '' }],
   bulkIds: new Set(),
   savedStudent: loadSavedStudent()
+};
+
+const BANK_NAMES = {
+  MB: 'MB Bank (Quân Đội)',
+  VCB: 'Vietcombank',
+  TCB: 'Techcombank',
+  ICB: 'VietinBank',
+  BIDV: 'BIDV',
+  ACB: 'ACB',
+  TPB: 'TPBank',
+  VPB: 'VPBank',
+  STB: 'Sacombank',
+  VBA: 'Agribank',
+  VIB: 'VIB',
+  MSB: 'MSB',
+  OCB: 'OCB',
+  SHB: 'SHB',
+  CAKE: 'Cake by VPBank',
+  TIMO: 'Timo'
 };
 
 function loadSavedStudent() {
@@ -63,10 +92,13 @@ function bindEvents() {
   document.getElementById('orderSubmitForm').addEventListener('submit', handleOrderSubmit);
   document.getElementById('loginForm').addEventListener('submit', handleLoginSubmit);
   document.getElementById('quoteForm').addEventListener('submit', handleSaveQuote);
+  document.getElementById('errorForm').addEventListener('submit', handleSaveErrorReport);
+  document.getElementById('resubmitForm').addEventListener('submit', handleResubmitSubmit);
   document.getElementById('classModalForm').addEventListener('submit', handleClassModalSubmit);
   document.getElementById('createInviteForm').addEventListener('submit', handleCreateInvite);
   document.getElementById('createManagerForm').addEventListener('submit', handleCreateManager);
   document.getElementById('acceptInviteForm').addEventListener('submit', handleAcceptInvite);
+  document.getElementById('bankPricingForm').addEventListener('submit', handleSaveBankAndPricing);
   document.getElementById('settingsForm').addEventListener('submit', handleSaveSettings);
   document.getElementById('changePassForm').addEventListener('submit', handleChangePassword);
 }
@@ -113,6 +145,7 @@ function formatTime(iso) {
 }
 
 function statusBadgeHtml(order) {
+  if (order.status === 'error') return '<span class="badge badge-red">⚠️ File lỗi - Cần sửa lại</span>';
   if (order.status === 'delivered') return '<span class="badge badge-purple">📦 Đã giao</span>';
   if (order.isPrinted || order.status === 'done') return '<span class="badge badge-green">✓ Đã in xong</span>';
   if (order.status === 'printing') return '<span class="badge badge-blue">🖨️ Đang in</span>';
@@ -177,7 +210,7 @@ function copyInputValue(inputId) {
 
 function copyText(text) {
   navigator.clipboard.writeText(text).then(() => {
-    showToast('Đã copy link!', 'success');
+    showToast('Đã copy!', 'success');
   });
 }
 
@@ -218,7 +251,7 @@ function renderDriveLinkRows() {
 async function refreshPublicData(silent = false) {
   try {
     const data = await apiFetch('/api/public/bootstrap');
-    state.settings = data.settings || state.settings;
+    state.settings = { ...state.settings, ...(data.settings || {}) };
     state.classes = data.classes || [];
     state.publicOrders = data.orders || [];
 
@@ -396,7 +429,8 @@ function renderCustomerOrders() {
 
   const filtered = state.publicOrders.filter(o => {
     if (state.custSelectedClassId !== 'all' && o.classId !== state.custSelectedClassId) return false;
-    if (statusF === 'pending' && (o.isPrinted || o.status === 'printing' || o.status === 'delivered')) return false;
+    if (statusF === 'error' && o.status !== 'error') return false;
+    if (statusF === 'pending' && (o.isPrinted || o.status === 'printing' || o.status === 'delivered' || o.status === 'error')) return false;
     if (statusF === 'printing' && o.status !== 'printing') return false;
     if (statusF === 'done' && !o.isPrinted) return false;
     if (q) {
@@ -415,33 +449,142 @@ function renderCustomerOrders() {
 
   listEl.innerHTML = filtered.map(o => {
     const isMine = savedSid && o.studentId.toLowerCase() === savedSid;
+    const isErr = o.status === 'error';
     const priceStr = formatMoney(o.quotePrice);
+    const hasPrice = o.quotePrice !== null && o.quotePrice !== undefined && Number(o.quotePrice) > 0;
+
     return `
-      <div class="cust-order-card ${isMine ? 'is-mine' : ''} ${o.isPrinted ? 'is-done' : ''}">
+      <div class="cust-order-card ${isMine ? 'is-mine' : ''} ${o.isPrinted ? 'is-done' : ''} ${isErr ? 'is-error' : ''}">
         <div class="cust-order-main">
           <div class="cust-order-title">
             <span>📄 ${esc(o.fileName)}</span>
             ${statusBadgeHtml(o)}
+            ${o.isPaid ? '<span class="badge badge-blue">💳 Đã thanh toán</span>' : ''}
+            ${o.resubmitCount > 0 && o.status === 'pending' ? `<span class="badge badge-blue">🔄 Đã gửi lại link</span>` : ''}
             ${isMine ? '<span class="tag-me">Của bạn</span>' : ''}
           </div>
           <div class="cust-order-sub">
             <strong>${esc(o.studentName)}</strong> • MSSV: <code>${esc(o.studentId)}</code> • Lớp: <strong>${esc(o.className)}</strong>
           </div>
           <div class="cust-order-sub">
-            Chất liệu: ${esc(o.material || 'PLA')} ${o.color ? '• Màu: ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • 🔗 Đã gửi Link Drive • ${formatTime(o.createdAt)}
+            Chất liệu: ${esc(o.material || 'PLA')} ${o.color ? '• Màu: ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • 🔗 Link Drive • ${formatTime(o.createdAt)}
           </div>
           ${o.customerNote ? `<div class="cust-order-sub">📝 Ghi chú: ${esc(o.customerNote)}</div>` : ''}
+          ${isErr ? `
+            <div class="error-callout">
+              <div><strong>⚠️ Lý do lỗi:</strong> ${esc(o.errorReason || 'File cần chỉnh sửa lại')}</div>
+              <div style="margin-top:8px;">
+                <button type="button" class="btn btn-danger btn-xs" onclick="openResubmitModal('${esc(o.id)}')">🔄 Gửi lại Link Drive mới</button>
+              </div>
+            </div>
+          ` : ''}
         </div>
         <div class="cust-order-quote">
           ${priceStr
             ? `<div class="price-tag">${priceStr}</div>`
             : `<div class="price-pending">Chờ báo giá</div>`
           }
+          ${(o.weightGrams || o.printHours) ? `<div class="muted-text">${o.weightGrams ? o.weightGrams + 'g' : ''}${o.weightGrams && o.printHours ? ' • ' : ''}${o.printHours ? o.printHours + 'h in' : ''}</div>` : ''}
           ${o.quoteNote ? `<div class="muted-text" style="max-width:220px;">💬 ${esc(o.quoteNote)}</div>` : ''}
+          ${hasPrice && !o.isPaid ? `
+            <button type="button" class="btn btn-primary btn-xs" style="margin-top:4px;" onclick="openQrPayModal('${esc(o.id)}')">💳 Thanh Toán QR</button>
+          ` : ''}
         </div>
       </div>
     `;
   }).join('');
+}
+
+// =========================================================
+// CUSTOMER RESUBMIT LINK & VIETQR PAYMENT MODAL
+// =========================================================
+function openResubmitModal(orderId) {
+  const o = state.publicOrders.find(x => x.id === orderId);
+  if (!o) return;
+  document.getElementById('resubmitOrderId').value = o.id;
+  document.getElementById('resubmitErrorBanner').innerHTML =
+    `<strong>⚠️ Lỗi xưởng báo cho "${esc(o.fileName)}":</strong><br/>${esc(o.errorReason || 'Vui lòng sửa lại file và gửi link mới')}`;
+  document.getElementById('resubmitStudentId').value =
+    (state.savedStudent && state.savedStudent.studentId) ? state.savedStudent.studentId : '';
+  document.getElementById('resubmitFileName').value = o.fileName || '';
+  document.getElementById('resubmitDriveLink').value = '';
+  document.getElementById('resubmitNote').value = '';
+  openModal('resubmitModal');
+}
+
+async function handleResubmitSubmit(e) {
+  e.preventDefault();
+  const id = document.getElementById('resubmitOrderId').value;
+  const studentId = document.getElementById('resubmitStudentId').value.trim();
+  const fileName = document.getElementById('resubmitFileName').value.trim();
+  const driveLink = document.getElementById('resubmitDriveLink').value.trim();
+  const customerNote = document.getElementById('resubmitNote').value.trim();
+
+  try {
+    const payload = { studentId, driveLink, fileName };
+    if (customerNote) payload.customerNote = customerNote;
+    const res = await apiFetch('/api/public/orders/' + encodeURIComponent(id) + '/resubmit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    closeModal('resubmitModal');
+    showToast(res.message || 'Đã gửi lại link mới!', 'success');
+    await refreshPublicData(true);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function openQrPayModal(orderId) {
+  const o = state.publicOrders.find(x => x.id === orderId);
+  if (!o) return;
+  const box = document.getElementById('qrPayContent');
+  const bankCode = (state.settings.bankCode || '').trim();
+  const accNo = (state.settings.bankAccountNo || '').trim();
+  const accName = (state.settings.bankAccountName || '').trim();
+  const amount = Math.round(Number(o.quotePrice || 0));
+
+  if (!bankCode || !accNo) {
+    box.innerHTML = `
+      <div class="info-callout" style="text-align:left;">
+        <strong>Chủ xưởng chưa cài đặt tài khoản ngân hàng QR.</strong><br/>
+        Số tiền đơn <strong>${esc(o.fileName)}</strong> của bạn là: <strong>${formatMoney(amount)}</strong>.<br/>
+        Vui lòng liên hệ quản lý xưởng để nhận thông tin chuyển khoản nhé!
+      </div>
+    `;
+    openModal('qrPayModal');
+    return;
+  }
+
+  const addInfo = `IN3D ${o.studentId} ${o.id}`.replace(/[^a-zA-Z0-9 _-]/g, '');
+  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accNo)}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(accName)}`;
+  const bankLabel = BANK_NAMES[bankCode] || bankCode;
+
+  box.innerHTML = `
+    <img class="qr-img" src="${qrUrl}" alt="Mã QR Chuyển khoản VietQR" />
+    <div class="muted-text">Mở App Ngân hàng bất kỳ và quét mã — tự động điền đúng số tiền &amp; nội dung CK</div>
+    <div class="qr-details">
+      <div class="qr-detail-row">
+        <span>Ngân hàng:</span>
+        <strong>${esc(bankLabel)}</strong>
+      </div>
+      <div class="qr-detail-row">
+        <span>Số tài khoản:</span>
+        <span><strong>${esc(accNo)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(accNo)}')">Copy</button></span>
+      </div>
+      ${accName ? `<div class="qr-detail-row"><span>Chủ tài khoản:</span><strong>${esc(accName)}</strong></div>` : ''}
+      <div class="qr-detail-row">
+        <span>Số tiền:</span>
+        <span><strong style="color:#dc2626;font-size:15px;">${formatMoney(amount)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${amount}')">Copy</button></span>
+      </div>
+      <div class="qr-detail-row">
+        <span>Nội dung CK:</span>
+        <span><code>${esc(addInfo)}</code> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(addInfo)}')">Copy</button></span>
+      </div>
+    </div>
+  `;
+  openModal('qrPayModal');
 }
 
 // =========================================================
@@ -557,7 +700,7 @@ async function loadManagerDashboard() {
   try {
     const data = await apiFetch('/api/admin/dashboard');
     state.session = data.session;
-    state.settings = data.settings;
+    state.settings = { ...state.settings, ...(data.settings || {}) };
     state.classes = data.classes || [];
     state.mgrOrders = data.orders || [];
     state.managers = data.managers || [];
@@ -578,14 +721,14 @@ async function loadManagerDashboard() {
 function renderManagerStats() {
   const orders = state.mgrOrders;
   const total = orders.length;
-  const pending = orders.filter(o => o.status === 'pending').length;
-  const printing = orders.filter(o => o.status === 'printing').length;
+  const pending = orders.filter(o => o.status === 'pending' || o.status === 'printing').length;
+  const errCnt = orders.filter(o => o.status === 'error').length;
   const done = orders.filter(o => o.isPrinted || o.status === 'done' || o.status === 'delivered').length;
   const revenue = orders.reduce((acc, o) => acc + (o.quotePrice ? Number(o.quotePrice) : 0), 0);
 
   document.getElementById('statTotal').textContent = total;
   document.getElementById('statPending').textContent = pending;
-  document.getElementById('statPrinting').textContent = printing;
+  document.getElementById('statError').textContent = errCnt;
   document.getElementById('statDone').textContent = done;
   document.getElementById('statRevenue').textContent = revenue.toLocaleString('vi-VN') + ' đ';
 }
@@ -643,7 +786,8 @@ function renderManagerOrders() {
   const filtered = state.mgrOrders.filter(o => {
     if (state.mgrSelectedClassId !== 'all' && o.classId !== state.mgrSelectedClassId) return false;
     if (statusF === 'unquoted' && o.quotePrice !== null && o.quotePrice !== undefined) return false;
-    else if (statusF !== 'all' && statusF !== 'unquoted' && o.status !== statusF) return false;
+    else if (statusF === 'unpaid' && o.isPaid) return false;
+    else if (statusF !== 'all' && statusF !== 'unquoted' && statusF !== 'unpaid' && o.status !== statusF) return false;
     if (q) {
       const hay = `${o.studentName} ${o.studentId} ${o.className} ${o.fileName}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -662,8 +806,9 @@ function renderManagerOrders() {
 
   tbody.innerHTML = filtered.map(o => {
     const checked = state.bulkIds.has(o.id) ? 'checked' : '';
+    const isErr = o.status === 'error';
     return `
-      <tr class="${o.isPrinted ? 'row-done' : ''}">
+      <tr class="${isErr ? 'row-error' : (o.isPrinted ? 'row-done' : '')}">
         <td>
           <input type="checkbox" ${checked} onchange="toggleBulkRow('${esc(o.id)}', this.checked)" />
         </td>
@@ -677,12 +822,16 @@ function renderManagerOrders() {
           </div>
         </td>
         <td>
-          <div><strong>${esc(o.fileName)}</strong></div>
+          <div>
+            <strong>${esc(o.fileName)}</strong>
+            ${o.resubmitCount > 0 ? `<span class="badge badge-blue">🔄 Gửi lại lần ${o.resubmitCount}</span>` : ''}
+          </div>
           <div class="muted-text">${formatTime(o.createdAt)}</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
             <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Mở Link Drive</a>
             <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(o.driveLink)}')">📋 Copy</button>
           </div>
+          ${isErr && o.errorReason ? `<div class="error-callout">⚠️ ${esc(o.errorReason)}</div>` : ''}
         </td>
         <td>
           <div>${esc(o.material || 'PLA')} ${o.color ? '• ' + esc(o.color) : ''}</div>
@@ -693,17 +842,22 @@ function renderManagerOrders() {
           <div class="inline-quote-wrap">
             <input type="number" class="inline-price-input" id="price_${esc(o.id)}" value="${o.quotePrice !== null && o.quotePrice !== undefined ? o.quotePrice : ''}" placeholder="Giá VNĐ" min="0" step="1000" />
             <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh" onclick="saveInlinePrice('${esc(o.id)}')">💾</button>
-            <button type="button" class="btn btn-outline btn-xs" title="Báo giá kèm ghi chú" onclick="openQuoteModal('${esc(o.id)}')">💬</button>
+            <button type="button" class="btn btn-primary btn-xs" title="Tính tiền theo gram/giờ" onclick="openQuoteModal('${esc(o.id)}')">🧮 Tính</button>
           </div>
-          ${o.quoteNote ? `<div class="muted-text" style="margin-top:3px;">${esc(o.quoteNote)}</div>` : ''}
+          ${(o.weightGrams || o.printHours) ? `<div class="muted-text" style="margin-top:3px;">⚖️ ${o.weightGrams || 0}g • ⏱️ ${o.printHours || 0}h</div>` : ''}
+          ${o.quoteNote ? `<div class="muted-text" style="margin-top:2px;">${esc(o.quoteNote)}</div>` : ''}
         </td>
         <td>
-          <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
-            ${o.isPrinted ? '✓ Đã in xong' : '○ Tích đã in xong'}
-          </button>
-          <div style="margin-top:5px;">
+          <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
+            <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
+              ${o.isPrinted ? '✓ Đã in xong' : '○ Tích đã in xong'}
+            </button>
+            <button type="button" class="paid-toggle-btn ${o.isPaid ? 'paid' : ''}" onclick="togglePaid('${esc(o.id)}', ${!o.isPaid})">
+              ${o.isPaid ? '💳 Đã thanh toán' : '○ Chưa thanh toán'}
+            </button>
             <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
               <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
+              <option value="error" ${o.status === 'error' ? 'selected' : ''}>⚠️ File lỗi</option>
               <option value="printing" ${o.status === 'printing' ? 'selected' : ''}>Đang in</option>
               <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>
               <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Đã giao khách</option>
@@ -711,7 +865,10 @@ function renderManagerOrders() {
           </div>
         </td>
         <td>
-          <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">🗑️ Xóa</button>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">⚠️ Báo lỗi</button>
+            <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">🗑️ Xóa</button>
+          </div>
         </td>
       </tr>
     `;
@@ -732,7 +889,25 @@ async function togglePrinted(orderId, newVal) {
   }
 }
 
+async function togglePaid(orderId, newVal) {
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isPaid: newVal })
+    });
+    showToast(newVal ? 'Đã đánh dấu khách đã thanh toán!' : 'Đã chuyển về chưa thanh toán.', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
 async function changeOrderStatus(orderId, newStatus) {
+  if (newStatus === 'error') {
+    openErrorModal(orderId);
+    return;
+  }
   try {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
@@ -775,15 +950,59 @@ async function saveInlinePrice(orderId) {
   }
 }
 
+// =========================================================
+// AUTO-CALCULATE QUOTE MODAL (GRAM / HOUR)
+// =========================================================
 function openQuoteModal(orderId) {
   const o = state.mgrOrders.find(x => x.id === orderId);
   if (!o) return;
+  const ppg = Number(state.settings.pricePerGram || 0);
+  const pph = Number(state.settings.pricePerHour || 0);
+  const base = Number(state.settings.baseFee || 0);
+  const qty = Number(o.quantity || 1);
+
   document.getElementById('quoteOrderId').value = o.id;
+  document.getElementById('quoteOrderQty').value = qty;
+  document.getElementById('quoteMultiplyQty').checked = true;
+  document.getElementById('quoteMultiplyLabel').textContent = `Nhân theo số lượng bản (× ${qty})`;
+  document.getElementById('calcRateInfo').textContent =
+    `Đơn giá hiện tại: ${ppg.toLocaleString('vi-VN')} đ/gram + ${pph.toLocaleString('vi-VN')} đ/giờ` +
+    (base > 0 ? ` + ${base.toLocaleString('vi-VN')} đ phí cố định` : '');
+
+  document.getElementById('quoteGramsInput').value = (o.weightGrams !== null && o.weightGrams !== undefined) ? o.weightGrams : '';
+  document.getElementById('quoteHoursInput').value = (o.printHours !== null && o.printHours !== undefined) ? o.printHours : '';
   document.getElementById('quotePriceInput').value = (o.quotePrice !== null && o.quotePrice !== undefined) ? o.quotePrice : '';
   document.getElementById('quoteNoteInput').value = o.quoteNote || '';
   document.getElementById('quoteOrderSummary').innerHTML =
-    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)} • SL: ${o.quantity}`;
+    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)} • SL: ${qty}`;
   openModal('quoteModal');
+}
+
+function recalcQuotePrice() {
+  const gVal = document.getElementById('quoteGramsInput').value;
+  const hVal = document.getElementById('quoteHoursInput').value;
+  if (gVal === '' && hVal === '') return;
+
+  const grams = Number(gVal || 0);
+  const hours = Number(hVal || 0);
+  const ppg = Number(state.settings.pricePerGram || 0);
+  const pph = Number(state.settings.pricePerHour || 0);
+  const base = Number(state.settings.baseFee || 0);
+  const qty = document.getElementById('quoteMultiplyQty').checked ? (Number(document.getElementById('quoteOrderQty').value) || 1) : 1;
+
+  const rawTotal = (grams * ppg + hours * pph + base) * qty;
+  const rounded = Math.round(rawTotal / 500) * 500;
+  document.getElementById('quotePriceInput').value = rounded;
+
+  const parts = [];
+  if (grams > 0) parts.push(`${grams}g`);
+  if (hours > 0) parts.push(`${hours}h in`);
+  if (qty > 1) parts.push(`SL ${qty}`);
+  const noteInput = document.getElementById('quoteNoteInput');
+  if (!noteInput.value || noteInput.dataset.auto === '1') {
+    noteInput.value = parts.join(' • ');
+    noteInput.dataset.auto = '1';
+  }
 }
 
 function setQuickPrice(price) {
@@ -793,6 +1012,8 @@ function setQuickPrice(price) {
 async function handleSaveQuote(e) {
   e.preventDefault();
   const id = document.getElementById('quoteOrderId').value;
+  const gVal = document.getElementById('quoteGramsInput').value;
+  const hVal = document.getElementById('quoteHoursInput').value;
   const priceVal = document.getElementById('quotePriceInput').value;
   const noteVal = document.getElementById('quoteNoteInput').value.trim();
 
@@ -801,12 +1022,52 @@ async function handleSaveQuote(e) {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        weightGrams: gVal === '' ? null : Number(gVal),
+        printHours: hVal === '' ? null : Number(hVal),
         quotePrice: priceVal === '' ? null : Number(priceVal),
         quoteNote: noteVal
       })
     });
+    document.getElementById('quoteNoteInput').dataset.auto = '';
     closeModal('quoteModal');
-    showToast('Đã gửi báo giá cho khách!', 'success');
+    showToast('Đã tính và gửi báo giá cho khách!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// =========================================================
+// REPORT FILE ERROR MODAL (MANAGER)
+// =========================================================
+function openErrorModal(orderId) {
+  const o = state.mgrOrders.find(x => x.id === orderId);
+  if (!o) return;
+  document.getElementById('errorOrderId').value = o.id;
+  document.getElementById('errorOrderSummary').innerHTML =
+    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)}`;
+  document.getElementById('errorReasonInput').value = o.errorReason || '';
+  openModal('errorModal');
+}
+
+function pickErrorReason(text) {
+  document.getElementById('errorReasonInput').value = text;
+}
+
+async function handleSaveErrorReport(e) {
+  e.preventDefault();
+  const id = document.getElementById('errorOrderId').value;
+  const errorReason = document.getElementById('errorReasonInput').value.trim();
+  if (!errorReason) return;
+
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'error', errorReason })
+    });
+    closeModal('errorModal');
+    showToast('Đã báo lỗi file cho khách biết!', 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
@@ -874,7 +1135,7 @@ async function runBulkAction(action) {
 }
 
 // =========================================================
-// CLASS MANAGEMENT (CREATE, RENAME, MERGE)
+// CLASS MANAGEMENT
 // =========================================================
 function openCreateClassModal() {
   document.getElementById('classModalTitle').textContent = '➕ Thêm Lớp Mới';
@@ -897,9 +1158,7 @@ function openRenameClassModal(clsId) {
 }
 
 function renameSelectedClass() {
-  if (state.mgrSelectedClassId !== 'all') {
-    openRenameClassModal(state.mgrSelectedClassId);
-  }
+  if (state.mgrSelectedClassId !== 'all') openRenameClassModal(state.mgrSelectedClassId);
 }
 
 async function handleClassModalSubmit(e) {
@@ -1075,20 +1334,49 @@ async function deleteManager(id) {
 }
 
 // =========================================================
-// SETTINGS & PASSWORD
+// SETTINGS: BANK QR, AUTO-PRICING & COMPANY INFO
 // =========================================================
 function populateSettingsForm() {
   document.getElementById('shareOriginUrl').value = window.location.origin;
   const box = document.getElementById('storageStatusBox');
   if (state.cloudMode) {
-    box.innerHTML = '✅ <strong>Đang kết nối Supabase Cloud:</strong> Mọi đơn hàng, báo giá, danh sách lớp và tài khoản quản lý được lưu vĩnh viễn trên đám mây 24/24.';
+    box.innerHTML = '✅ <strong>Đang kết nối Supabase Cloud:</strong> Mọi đơn hàng, báo giá, tài khoản QR và quản lý được lưu vĩnh viễn 24/24.';
   } else {
-    box.innerHTML = 'ℹ️ <strong>Chế độ JSON cục bộ:</strong> Để chạy 24/24 miễn phí trên Vercel, hãy cấu hình biến môi trường <code>SUPABASE_URL</code> và <code>SUPABASE_SERVICE_ROLE_KEY</code> theo hướng dẫn trong <code>DEPLOY.md</code>.';
+    box.innerHTML = 'ℹ️ <strong>Chế độ JSON cục bộ:</strong> Dùng để kiểm thử local.';
   }
+
+  document.getElementById('setBankCode').value = state.settings.bankCode || '';
+  document.getElementById('setBankAccountNo').value = state.settings.bankAccountNo || '';
+  document.getElementById('setBankAccountName').value = state.settings.bankAccountName || '';
+  document.getElementById('setPricePerGram').value = state.settings.pricePerGram ?? 1500;
+  document.getElementById('setPricePerHour').value = state.settings.pricePerHour ?? 10000;
+  document.getElementById('setBaseFee').value = state.settings.baseFee ?? 0;
 
   document.getElementById('setCompanyName').value = state.settings.companyName || '';
   document.getElementById('setAnnouncement').value = state.settings.announcement || '';
   document.getElementById('setMaterials').value = state.settings.defaultMaterials || '';
+}
+
+async function handleSaveBankAndPricing(e) {
+  e.preventDefault();
+  try {
+    const data = await apiFetch('/api/admin/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bankCode: document.getElementById('setBankCode').value,
+        bankAccountNo: document.getElementById('setBankAccountNo').value.trim(),
+        bankAccountName: document.getElementById('setBankAccountName').value.trim(),
+        pricePerGram: Number(document.getElementById('setPricePerGram').value || 0),
+        pricePerHour: Number(document.getElementById('setPricePerHour').value || 0),
+        baseFee: Number(document.getElementById('setBaseFee').value || 0)
+      })
+    });
+    state.settings = { ...state.settings, ...(data.settings || {}) };
+    showToast('Đã lưu tài khoản ngân hàng QR & bảng giá tự động!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
 }
 
 async function handleSaveSettings(e) {
@@ -1103,9 +1391,9 @@ async function handleSaveSettings(e) {
         defaultMaterials: document.getElementById('setMaterials').value.trim()
       })
     });
-    state.settings = data.settings;
+    state.settings = { ...state.settings, ...(data.settings || {}) };
     applySettingsUI();
-    showToast('Đã lưu cài đặt!', 'success');
+    showToast('Đã lưu cài đặt công ty!', 'success');
   } catch (err) {
     showToast(err.message, 'error');
   }
