@@ -23,7 +23,6 @@
         </div>
         <div>
           <div class="brand-name" id="brandCompanyName">Xưởng in 3D FPOLY</div>
-          <div class="brand-sub">Tiếp nhận bản in · Báo giá · Theo dõi tiến độ</div>
         </div>
       </div>
 
@@ -46,38 +45,16 @@
        CUSTOMER VIEW
        ========================================================= -->
   <main id="customerView" class="container page-section">
-    <!-- Editorial Studio Header (Replaces generic gradient banner) -->
-    <section class="hero-banner studio-header">
-      <div class="hero-text">
-        <div class="eyebrow">HỆ THỐNG TIẾP NHẬN BẢN IN 3D · TRỰC TUYẾN 24/24</div>
-        <h1 id="heroTitle">Gửi Link File In 3D &amp; Tra Cứu Báo Giá</h1>
-        <p id="heroAnnouncement">Chào mừng! Nhập Họ tên, Lớp, MSSV và gửi Link Google Drive (nhớ bật quyền "Bất kỳ ai có đường liên kết đều có thể xem").</p>
-      </div>
-      <div class="hero-steps">
-        <div class="step-pill">
-          <span class="step-num">01</span>
-          <span class="step-desc">Nhập Tên, Lớp, MSSV &amp; dán Link Drive</span>
-        </div>
-        <div class="step-pill">
-          <span class="step-num">02</span>
-          <span class="step-desc">Kiểm tra lỗi file &amp; nhận báo giá</span>
-        </div>
-        <div class="step-pill">
-          <span class="step-num">03</span>
-          <span class="step-desc">Quét QR thanh toán &amp; theo dõi <em>Đã in xong</em></span>
-        </div>
-      </div>
-    </section>
+    <div id="heroAnnouncementWrap" class="compact-notice">
+      <span class="notice-dot" aria-hidden="true"></span>
+      <span id="heroAnnouncement">Chào mừng! Nhập Họ tên, Lớp, MSSV và gửi Link Google Drive (nhớ bật quyền "Bất kỳ ai có đường liên kết đều có thể xem").</span>
+    </div>
 
     <div class="customer-grid">
       <!-- LEFT STICKY RAIL: SUBMIT DRIVE LINK -->
       <section class="card upload-card">
         <div class="card-header">
-          <div>
-            <h2>Gửi Đơn In Mới</h2>
-            <p class="muted-text">Gửi 1 hoặc nhiều link mẫu 3D trong cùng đơn</p>
-          </div>
-          <span class="mono-tag">DRIVE LINK</span>
+          <h2>Gửi Đơn In Mới</h2>
         </div>
 
         <form id="orderSubmitForm" class="form-stack">
@@ -87,27 +64,24 @@
               <input type="text" id="inpStudentName" required placeholder="Nguyễn Văn An" />
             </div>
             <div class="form-group">
-              <label for="inpStudentId">Mã số sinh viên <span class="req">*</span></label>
+              <label for="inpStudentId">MSSV <span class="req">*</span></label>
               <input type="text" id="inpStudentId" required placeholder="22110045" class="mono-input" />
             </div>
           </div>
 
           <div class="form-group">
             <label for="inpClassName">Lớp <span class="req">*</span></label>
-            <input type="text" id="inpClassName" list="classDatalist" required placeholder="Chọn hoặc gõ tên lớp (VD: K18-CNTT)" autocomplete="off" />
+            <input type="text" id="inpClassName" list="classDatalist" required placeholder="VD: K18-CNTT" autocomplete="off" />
             <datalist id="classDatalist"></datalist>
             <div class="quick-classes" id="quickClassChips"></div>
           </div>
 
           <div class="form-group">
             <div class="links-header">
-              <label>Link Google Drive chứa file in 3D <span class="req">*</span></label>
+              <label>Link Google Drive <span class="req">*</span> <span class="muted-text" style="font-weight:400;">(bật quyền xem công khai)</span></label>
               <button type="button" class="btn btn-outline btn-xs" onclick="addDriveLinkRow()">+ Thêm link</button>
             </div>
             <div id="driveLinksContainer" class="drive-links-container"></div>
-            <div class="drive-tip">
-              Trên Google Drive, chọn <strong>Chia sẻ → Bất kỳ ai có đường liên kết (Người xem)</strong> để xưởng tải và kiểm tra được file.
-            </div>
           </div>
 
           <div class="form-row-3">
@@ -123,7 +97,7 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="inpColor">Màu sắc</label>
+              <label for="inpColor">Màu</label>
               <input type="text" id="inpColor" placeholder="Trắng / Đen" />
             </div>
             <div class="form-group">
@@ -133,12 +107,12 @@
           </div>
 
           <div class="form-group">
-            <label for="inpCustomerNote">Ghi chú yêu cầu (không bắt buộc)</label>
-            <input type="text" id="inpCustomerNote" placeholder="VD: In đặc 20%, độ mịn cao, cần gấp thứ 5..." />
+            <label for="inpCustomerNote">Ghi chú</label>
+            <input type="text" id="inpCustomerNote" placeholder="VD: In đặc 20%, cần gấp..." />
           </div>
 
           <button type="submit" class="btn btn-primary btn-lg" id="btnSubmitOrder">
-            <span>Gửi Đơn In Lên Hệ Thống</span>
+            <span>Gửi Đơn In</span>
           </button>
         </form>
       </section>
@@ -146,21 +120,17 @@
       <!-- RIGHT FEED: CUSTOMER ORDER TRACKER -->
       <section class="card tracker-card">
         <div class="card-header">
-          <div>
-            <h2>Danh Sách File Theo Lớp &amp; Báo Giá</h2>
-            <p class="muted-text">Tra cứu bằng MSSV, xem thông báo lỗi để sửa file, hoặc quét QR thanh toán</p>
-          </div>
+          <h2>Danh Sách Đơn &amp; Báo Giá</h2>
           <button class="btn btn-outline btn-sm" onclick="refreshPublicData()">Làm mới</button>
         </div>
 
         <div id="myMssvUnlockBox" class="my-saved-banner">
           <div>
-            <strong>🔒 Báo giá được bảo mật riêng:</strong>
-            <span class="muted-text">Nhập đúng MSSV của bạn để xem số tiền &amp; quét QR thanh toán đơn của mình.</span>
+            <strong>🔒 Nhập MSSV</strong> <span class="muted-text">để xem giá &amp; thanh toán đơn của bạn</span>
           </div>
           <div class="banner-actions">
             <input type="text" id="myMssvUnlockInput" class="mono-input" placeholder="Nhập MSSV..." style="width:155px;padding:6px 10px;" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockCustomerByMssv();}" />
-            <button type="button" class="btn btn-sm btn-primary" onclick="unlockCustomerByMssv()">Xem giá của tôi</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="unlockCustomerByMssv()">Xem giá</button>
           </div>
         </div>
 
@@ -231,10 +201,10 @@
           </div>
         </div>
         <div class="mgr-subtabs">
-          <button class="subtab-btn active" id="subtabOrders" onclick="switchManagerSubtab('orders')">Đơn Hàng &amp; Lớp</button>
-          <button class="subtab-btn" id="subtabCommission" onclick="switchManagerSubtab('commission')">Hoa Hồng 30%</button>
-          <button class="subtab-btn" id="subtabTeam" onclick="switchManagerSubtab('team')">Share Quyền Quản Lý</button>
-          <button class="subtab-btn" id="subtabSettings" onclick="switchManagerSubtab('settings')">QR Ngân Hàng, Đơn Giá &amp; Cài Đặt</button>
+          <button class="subtab-btn active" id="subtabOrders" onclick="switchManagerSubtab('orders')">Đơn Hàng</button>
+          <button class="subtab-btn" id="subtabCommission" onclick="switchManagerSubtab('commission')">Hoa Hồng</button>
+          <button class="subtab-btn" id="subtabTeam" onclick="switchManagerSubtab('team')">Quản Lý Team</button>
+          <button class="subtab-btn" id="subtabSettings" onclick="switchManagerSubtab('settings')">Cài Đặt &amp; QR</button>
           <button class="btn btn-outline btn-sm" onclick="logoutManager()">Đăng xuất</button>
         </div>
       </div>
@@ -243,23 +213,23 @@
       <div id="mgrPanelOrders">
         <div class="stats-grid">
           <div class="stat-card">
-            <div class="stat-label">Tổng số đơn</div>
+            <div class="stat-label">Tổng đơn</div>
             <div class="stat-value" id="statTotal">0</div>
           </div>
           <div class="stat-card stat-amber">
-            <div class="stat-label">Chờ kiểm tra / In</div>
+            <div class="stat-label">Chờ in</div>
             <div class="stat-value" id="statPending">0</div>
           </div>
           <div class="stat-card stat-red">
-            <div class="stat-label">File bị lỗi</div>
+            <div class="stat-label">File lỗi</div>
             <div class="stat-value" id="statError">0</div>
           </div>
           <div class="stat-card stat-green">
-            <div class="stat-label">Đã in xong</div>
+            <div class="stat-label">Đã in</div>
             <div class="stat-value" id="statDone">0</div>
           </div>
           <div class="stat-card stat-purple">
-            <div class="stat-label">Tổng tiền đã báo giá</div>
+            <div class="stat-label">Tổng báo giá</div>
             <div class="stat-value" id="statRevenue">0 đ</div>
           </div>
         </div>
@@ -267,10 +237,9 @@
         <div class="mgr-workspace">
           <aside class="card classes-sidebar">
             <div class="sidebar-header">
-              <h3>Danh Sách Lớp</h3>
-              <button class="btn btn-primary btn-xs" onclick="openCreateClassModal()">+ Thêm lớp</button>
+              <h3>Lớp</h3>
+              <button class="btn btn-primary btn-xs" onclick="openCreateClassModal()">+ Thêm</button>
             </div>
-            <p class="muted-text small-note">Đơn tự chia theo lớp. Bấm ✏️ để đổi tên hoặc gộp lớp.</p>
             <div id="mgrClassList" class="mgr-class-list"></div>
           </aside>
 
@@ -311,13 +280,13 @@
               <table class="orders-table">
                 <thead>
                   <tr>
-                    <th style="width:36px;"><input type="checkbox" id="chkSelectAll" onchange="toggleSelectAll(this.checked)" /></th>
-                    <th>Khách hàng &amp; Lớp</th>
-                    <th>Link File In 3D</th>
+                    <th style="width:34px;"><input type="checkbox" id="chkSelectAll" onchange="toggleSelectAll(this.checked)" /></th>
+                    <th>Khách &amp; Lớp</th>
+                    <th>File Drive</th>
                     <th>Thông số</th>
-                    <th>Tính giá &amp; Báo giá</th>
-                    <th>Trạng thái &amp; Thanh toán</th>
-                    <th>Thao tác</th>
+                    <th>Báo giá</th>
+                    <th>Trạng thái</th>
+                    <th style="width:82px;">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody id="mgrOrdersTbody"></tbody>
@@ -327,23 +296,23 @@
         </div>
       </div>
 
-      <!-- SUBTAB 1B: HOA HỒNG 30% & ĐỐI SOÁT -->
+      <!-- SUBTAB 1B: HOA HỒNG & ĐỐI SOÁT -->
       <div id="mgrPanelCommission" class="hidden">
         <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
           <div class="stat-card">
-            <div class="stat-label">Doanh thu hợp lệ (Đã in &amp; Đã thu)</div>
+            <div class="stat-label">Doanh thu hợp lệ</div>
             <div class="stat-value" id="commTotalRev">0 đ</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Phần Xưởng Giữ (<span id="commShopPctLabel">70%</span>)</div>
+            <div class="stat-label">Xưởng giữ (<span id="commShopPctLabel">70%</span>)</div>
             <div class="stat-value" id="commShopShare">0 đ</div>
           </div>
           <div class="stat-card stat-amber">
-            <div class="stat-label">Tổng Hoa Hồng Quản Lý (<span id="commMgrPctLabel">30%</span>)</div>
+            <div class="stat-label">Hoa hồng QL (<span id="commMgrPctLabel">30%</span>)</div>
             <div class="stat-value" id="commMgrTotal">0 đ</div>
           </div>
           <div class="stat-card stat-red">
-            <div class="stat-label">Hoa Hồng Chưa Trả (Cần CK)</div>
+            <div class="stat-label">Chưa trả (Cần CK)</div>
             <div class="stat-value" id="commUnpaidTotal">0 đ</div>
           </div>
         </div>
@@ -351,7 +320,7 @@
         <div class="card">
           <div class="orders-toolbar">
             <div class="toolbar-left">
-              <h3>Bảng Đối Soát Hoa Hồng Theo Từng Quản Lý</h3>
+              <h3>Đối Soát Hoa Hồng</h3>
             </div>
             <div class="toolbar-right">
               <select id="commMonthFilter" onchange="renderCommissionPanel()">
@@ -364,18 +333,17 @@
               </select>
             </div>
           </div>
-          <p class="muted-text small-note">Chỉ tính các đơn đã tích <strong>Đã in xong</strong> và <strong>Đã thanh toán</strong>. Cuối tuần bấm <strong>Hiện QR Trả 30%</strong> để quét 1 lần chuyển tổng tiền cho bạn quản lý.</p>
           <div id="commManagersSummary" class="comm-cards-grid"></div>
         </div>
 
         <div class="card mt-20">
           <div class="orders-toolbar">
-            <h3>Chi Tiết Các Đơn Đủ Điều Kiện Chia Hoa Hồng</h3>
+            <h3>Chi Tiết Đơn Chia Hoa Hồng</h3>
             <select id="commPaidFilter" onchange="renderCommissionPanel()">
-              <option value="all">Tất cả đơn đã hoàn thành</option>
+              <option value="all">Tất cả đơn hoàn thành</option>
               <option value="unpaid">Khách đã TT · Chưa trả hoa hồng</option>
-              <option value="paid">Đã trả hoa hồng 30%</option>
-              <option value="waiting_customer">Chờ xác nhận tiền khách</option>
+              <option value="paid">Đã trả hoa hồng</option>
+              <option value="waiting_customer">Chờ tiền khách</option>
             </select>
           </div>
           <div class="table-responsive">
@@ -383,10 +351,10 @@
               <thead>
                 <tr>
                   <th>Đơn &amp; Khách</th>
-                  <th>Người phụ trách</th>
-                  <th>Giá báo (100%)</th>
-                  <th>Xưởng giữ (70%)</th>
-                  <th>Hoa hồng (30%)</th>
+                  <th>Phụ trách</th>
+                  <th>Giá báo</th>
+                  <th>Xưởng giữ</th>
+                  <th>Hoa hồng</th>
                   <th>Quyết toán</th>
                 </tr>
               </thead>
@@ -400,40 +368,38 @@
       <div id="mgrPanelTeam" class="hidden">
         <div class="team-grid">
           <div class="card">
-            <h3>Tạo Link Share Quyền Quản Lý</h3>
-            <p class="muted-text">Gửi link này cho bạn đồng quản lý qua Zalo / Messenger. Khi họ mở link, họ sẽ tự tạo tài khoản quản lý riêng để vào xử lý đơn chung.</p>
+            <h3>Link Mời Quản Lý</h3>
             <form id="createInviteForm" class="form-stack mt-12">
               <div class="form-row-2">
                 <div class="form-group">
-                  <label for="inviteLabel">Tên / Ghi chú người nhận</label>
+                  <label for="inviteLabel">Ghi chú người nhận</label>
                   <input type="text" id="inviteLabel" placeholder="VD: Bạn Minh - Ca Tối" />
                 </div>
                 <div class="form-group">
                   <label for="inviteRole">Mức quyền</label>
                   <select id="inviteRole">
-                    <option value="manager">Đồng quản lý (Nhận file, báo lỗi, in xong, báo giá, đổi tên lớp)</option>
-                    <option value="owner">Chủ xưởng (Toàn quyền)</option>
+                    <option value="manager">Đồng quản lý</option>
+                    <option value="owner">Chủ xưởng</option>
                   </select>
                 </div>
               </div>
-              <button type="submit" class="btn btn-primary">Tạo Link Share Quyền</button>
+              <button type="submit" class="btn btn-primary">Tạo Link Mời</button>
             </form>
 
             <div id="generatedInviteBox" class="invite-result hidden">
-              <label>Copy link này gửi cho bạn quản lý:</label>
+              <label>Link mời:</label>
               <div class="copy-row">
                 <input type="text" id="generatedInviteUrl" readonly />
-                <button type="button" class="btn btn-primary btn-sm" onclick="copyInputValue('generatedInviteUrl')">Copy Link</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyInputValue('generatedInviteUrl')">Copy</button>
               </div>
             </div>
 
-            <h4 class="mt-20">Danh sách Link mời đã tạo</h4>
+            <h4 class="mt-20">Link mời đã tạo</h4>
             <div id="invitesList" class="invites-list"></div>
           </div>
 
           <div class="card">
-            <h3>Hoặc Tạo Tài Khoản Trực Tiếp</h3>
-            <p class="muted-text">Tạo sẵn tên đăng nhập và mật khẩu rồi gửi cho bạn đồng quản lý.</p>
+            <h3>Tạo Tài Khoản Trực Tiếp</h3>
             <form id="createManagerForm" class="form-stack mt-12">
               <div class="form-group">
                 <label for="newMgrName">Tên hiển thị <span class="req">*</span></label>
@@ -456,22 +422,21 @@
                   <option value="owner">Chủ xưởng</option>
                 </select>
               </div>
-              <button type="submit" class="btn btn-success">Tạo Tài Khoản Quản Lý</button>
+              <button type="submit" class="btn btn-success">Tạo Tài Khoản</button>
             </form>
 
-            <h4 class="mt-20">Danh sách Quản Lý Hiện Có</h4>
+            <h4 class="mt-20">Danh sách Quản lý</h4>
             <div id="managersList" class="managers-list"></div>
           </div>
         </div>
       </div>
 
-      <!-- SUBTAB 3: QR NGÂN HÀNG, ĐƠN GIÁ & CÀI ĐẶT -->
+      <!-- SUBTAB 3: CÀI ĐẶT & QR -->
       <div id="mgrPanelSettings" class="hidden">
         <div class="team-grid">
           <div class="card">
             <div id="ownerBankPricingSection">
-              <h3>Tài Khoản Ngân Hàng Nhận Tiền (VietQR)</h3>
-              <p class="muted-text">Cấu hình 1 lần — khi báo giá xong, khách bấm nút thanh toán sẽ tự hiện mã QR đúng số tiền và nội dung chuyển khoản.</p>
+              <h3>Ngân Hàng Nhận Tiền (VietQR)</h3>
               <form id="bankPricingForm" class="form-stack mt-12">
                 <div class="form-group">
                   <label for="setBankCode">Ngân hàng</label>
@@ -501,21 +466,20 @@
                     <input type="text" id="setBankAccountNo" placeholder="VD: 0912345678" class="mono-input" />
                   </div>
                   <div class="form-group">
-                    <label for="setBankAccountName">Tên chủ tài khoản (không dấu)</label>
+                    <label for="setBankAccountName">Chủ tài khoản</label>
                     <input type="text" id="setBankAccountName" placeholder="VD: NGUYEN VAN AN" />
                   </div>
                 </div>
 
                 <hr class="divider" />
-                <h3>Đơn Giá Tính Tiền Tự Động</h3>
-                <p class="muted-text">Công thức: <code>(Gram × Giá/gram + Giờ in × Giá/giờ + Phí cố định) × Số lượng</code></p>
+                <h3>Đơn Giá Tự Động</h3>
                 <div class="form-row-3">
                   <div class="form-group">
-                    <label for="setPricePerGram">Giá / 1 gram (đ)</label>
+                    <label for="setPricePerGram">Giá / gram (đ)</label>
                     <input type="number" id="setPricePerGram" min="0" step="100" class="mono-input" />
                   </div>
                   <div class="form-group">
-                    <label for="setPricePerHour">Giá / 1 giờ in (đ)</label>
+                    <label for="setPricePerHour">Giá / giờ (đ)</label>
                     <input type="number" id="setPricePerHour" min="0" step="1000" class="mono-input" />
                   </div>
                   <div class="form-group">
@@ -524,20 +488,19 @@
                   </div>
                 </div>
                 <div class="form-group">
-                  <label for="setCommissionRate">Tỷ lệ hoa hồng quản lý mặc định (%)</label>
+                  <label for="setCommissionRate">Hoa hồng mặc định (%)</label>
                   <input type="number" id="setCommissionRate" min="0" max="100" step="1" class="mono-input" placeholder="30" />
                 </div>
 
-                <button type="submit" class="btn btn-primary">Lưu Tài Khoản QR &amp; Bảng Giá</button>
+                <button type="submit" class="btn btn-primary">Lưu QR &amp; Bảng Giá</button>
               </form>
               <hr class="divider" />
             </div>
 
-            <h3>Tài Khoản Cá Nhân Nhận Hoa Hồng (Của Bạn)</h3>
-            <p class="muted-text">Chọn ngân hàng và nhập đầy đủ STK của bạn (6–20 ký tự) trước khi bấm Lưu.</p>
+            <h3>STK Cá Nhân Nhận Hoa Hồng</h3>
             <form id="myBankForm" class="form-stack mt-12">
               <div class="form-group">
-                <label for="myBankCode">Ngân hàng của bạn <span class="req">*</span></label>
+                <label for="myBankCode">Ngân hàng <span class="req">*</span></label>
                 <select id="myBankCode" required onchange="validateMyBankForm()">
                   <option value="">-- Chọn ngân hàng --</option>
                   <option value="MB">MB Bank (Quân Đội)</option>
@@ -560,44 +523,44 @@
               </div>
               <div class="form-row-2">
                 <div class="form-group">
-                  <label for="myBankAccountNo">Số tài khoản của bạn <span class="req">*</span></label>
+                  <label for="myBankAccountNo">Số tài khoản <span class="req">*</span></label>
                   <input type="text" id="myBankAccountNo" required placeholder="VD: 0987654321" class="mono-input" oninput="validateMyBankForm()" />
                 </div>
                 <div class="form-group">
-                  <label for="myBankAccountName">Tên chủ TK (không dấu)</label>
+                  <label for="myBankAccountName">Chủ TK</label>
                   <input type="text" id="myBankAccountName" placeholder="VD: TRAN HOANG NAM" />
                 </div>
               </div>
-              <div id="myBankHint" class="muted-text">Hãy chọn ngân hàng và nhập đủ STK (ít nhất 6 ký tự) để lưu.</div>
-              <button type="submit" id="btnSaveMyBank" class="btn btn-primary" disabled>Lưu STK Nhận Hoa Hồng Của Tôi</button>
+              <div id="myBankHint" class="muted-text">Chọn ngân hàng và nhập STK (6–20 ký tự) để lưu.</div>
+              <button type="submit" id="btnSaveMyBank" class="btn btn-primary" disabled>Lưu STK Cá Nhân</button>
             </form>
           </div>
 
           <div class="card">
-            <h3>Link Gửi Khách &amp; Bảo Mật</h3>
+            <h3>Thông Tin Xưởng &amp; Mật Khẩu</h3>
             <div class="form-stack mt-12">
               <div class="form-group">
-                <label>Link trang web gửi khách hàng</label>
+                <label>Link gửi khách</label>
                 <div class="copy-row">
                   <input type="text" id="shareOriginUrl" readonly class="mono-input" />
                   <button type="button" class="btn btn-primary btn-sm" onclick="copyInputValue('shareOriginUrl')">Copy</button>
                 </div>
               </div>
-              <div class="info-callout" id="storageStatusBox"></div>
+              <div class="info-callout hidden" id="storageStatusBox"></div>
             </div>
 
             <div id="ownerCompanySection">
               <form id="settingsForm" class="form-stack mt-12">
                 <div class="form-group">
-                  <label for="setCompanyName">Tên công ty / Xưởng in 3D</label>
+                  <label for="setCompanyName">Tên xưởng</label>
                   <input type="text" id="setCompanyName" required />
                 </div>
                 <div class="form-group">
-                  <label for="setAnnouncement">Thông báo hiển thị cho khách</label>
+                  <label for="setAnnouncement">Thông báo khách hàng</label>
                   <textarea id="setAnnouncement" rows="2"></textarea>
                 </div>
                 <div class="form-group">
-                  <label for="setMaterials">Danh sách chất liệu (cách nhau bằng dấu phẩy)</label>
+                  <label for="setMaterials">Chất liệu (cách nhau dấu phẩy)</label>
                   <input type="text" id="setMaterials" />
                 </div>
                 <button type="submit" class="btn btn-outline">Lưu Thông Tin Công Ty</button>

@@ -100,25 +100,14 @@ function initGsapAnimations() {
     onLeaveBack: () => document.querySelector('.topbar')?.classList.remove('scrolled')
   });
 
-  // 3. Hero entrance + subtle scroll parallax (like gsap.com)
+  // 3. Clean card entrance
   if (!initialHeroAnimated) {
     initialHeroAnimated = true;
     const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-    tl.from('.hero-banner', { y: 24, opacity: 0, duration: 0.65, clearProps: 'transform,opacity' })
-      .from('.hero-steps .step-pill', { y: 16, opacity: 0, duration: 0.45, stagger: 0.09, clearProps: 'transform,opacity' }, '-=0.35')
-      .from('#customerView .upload-card, #customerView .tracker-card', { y: 28, opacity: 0, duration: 0.55, stagger: 0.12, clearProps: 'transform,opacity' }, '-=0.3');
-
-    gsap.to('.hero-banner', {
-      y: -16,
-      scale: 0.985,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: '.hero-banner',
-        start: 'top 80px',
-        end: 'bottom top',
-        scrub: 0.5
-      }
-    });
+    if (document.querySelector('#heroAnnouncementWrap')) {
+      tl.from('#heroAnnouncementWrap', { y: 12, opacity: 0, duration: 0.4, clearProps: 'transform,opacity' });
+    }
+    tl.from('#customerView .upload-card, #customerView .tracker-card', { y: 20, opacity: 0, duration: 0.45, stagger: 0.08, clearProps: 'transform,opacity' }, '-=0.2');
   }
 }
 
@@ -417,8 +406,13 @@ async function refreshPublicData(silent = false) {
 function applySettingsUI() {
   document.getElementById('brandCompanyName').textContent = state.settings.companyName || 'Xưởng in 3D FPOLY';
   document.title = (state.settings.companyName || 'Xưởng in 3D FPOLY') + ' — Gửi Link File & Quản Lý In 3D';
-  if (state.settings.announcement) {
-    document.getElementById('heroAnnouncement').textContent = state.settings.announcement;
+  const annWrap = document.getElementById('heroAnnouncementWrap');
+  const annEl = document.getElementById('heroAnnouncement');
+  if (annEl) {
+    annEl.textContent = state.settings.announcement || '';
+  }
+  if (annWrap) {
+    annWrap.classList.toggle('hidden', !state.settings.announcement);
   }
   const matSelect = document.getElementById('inpMaterial');
   if (state.settings.defaultMaterials && matSelect) {
@@ -620,20 +614,20 @@ function renderCustomerOrders(animate = true) {
             ${isMine ? '<span class="tag-me">Của bạn</span>' : ''}
           </div>
           <div class="cust-order-sub">
-            <strong>${esc(o.studentName)}</strong> • MSSV: <code>${esc(o.studentId)}</code> • Lớp: <strong>${esc(o.className)}</strong>
+            <strong>${esc(o.studentName)}</strong> • <code>${esc(o.studentId)}</code> • <strong>${esc(o.className)}</strong>
           </div>
           <div class="cust-order-sub">
-            Chất liệu: ${esc(o.material || 'PLA')} ${o.color ? '• Màu: ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • 🔗 Link Drive • ${formatTime(o.createdAt)}
+            ${esc(o.material || 'PLA')}${o.color ? ' • ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • ${formatTime(o.createdAt)}
           </div>
-          ${isMine && o.customerNote ? `<div class="cust-order-sub">📝 Ghi chú: ${esc(o.customerNote)}</div>` : ''}
+          ${isMine && o.customerNote ? `<div class="cust-order-sub">📝 ${esc(o.customerNote)}</div>` : ''}
           ${isErr && isMine ? `
             <div class="error-callout">
-              <div><strong>⚠️ Lý do lỗi:</strong> ${esc(o.errorReason || 'File cần chỉnh sửa lại')}</div>
+              <div><strong>⚠️ Lỗi:</strong> ${esc(o.errorReason || 'File cần chỉnh sửa lại')}</div>
               <div style="margin-top:8px;">
-                <button type="button" class="btn btn-danger btn-xs" onclick="openResubmitModal('${esc(o.id)}')">🔄 Gửi lại Link Drive mới</button>
+                <button type="button" class="btn btn-danger btn-xs" onclick="openResubmitModal('${esc(o.id)}')">🔄 Gửi lại link mới</button>
               </div>
             </div>
-          ` : (isErr ? `<div class="muted-text" style="color:var(--danger);margin-top:4px;">⚠️ File cần kiểm tra lại (nhập MSSV của bạn ở trên để xem chi tiết &amp; gửi lại link)</div>` : '')}
+          ` : (isErr ? `<div class="muted-text" style="color:var(--danger);margin-top:4px;">⚠️ File lỗi (nhập MSSV ở trên để xem &amp; sửa)</div>` : '')}
         </div>
         <div class="cust-order-quote">
           ${isMine ? (
@@ -1019,8 +1013,8 @@ function renderManagerOrders() {
           </div>
           <div class="muted-text">${formatTime(o.createdAt)}</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">⬇️ Tải (Tên+MSSV)</button>
-            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Mở Drive</a>
+            <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">⬇️ Tải File</button>
+            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Drive</a>
             <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy Họ tên - MSSV">🏷️ Copy Tên+MSSV</button>
           </div>
           ${isErr && o.errorReason ? `<div class="error-callout">⚠️ ${esc(o.errorReason)}</div>` : ''}
@@ -1613,12 +1607,11 @@ async function deleteManager(id) {
 // SETTINGS: BANK QR, AUTO-PRICING & COMPANY INFO
 // =========================================================
 function populateSettingsForm() {
-  document.getElementById('shareOriginUrl').value = window.location.origin;
+  const shareEl = document.getElementById('shareOriginUrl');
+  if (shareEl) shareEl.value = window.location.origin;
   const box = document.getElementById('storageStatusBox');
-  if (state.cloudMode) {
-    box.innerHTML = '✅ <strong>Đang kết nối Supabase Cloud:</strong> Mọi đơn hàng, báo giá, tài khoản QR và quản lý được lưu vĩnh viễn 24/24.';
-  } else {
-    box.innerHTML = 'ℹ️ <strong>Chế độ JSON cục bộ:</strong> Dùng để kiểm thử local.';
+  if (box) {
+    box.textContent = state.cloudMode ? 'Supabase Cloud' : 'JSON local';
   }
 
   document.getElementById('setBankCode').value = state.settings.bankCode || '';

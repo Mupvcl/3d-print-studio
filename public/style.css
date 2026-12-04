@@ -198,7 +198,28 @@ code {
   border-radius: 99px;
 }
 
-.page-section { padding-top: 28px; padding-bottom: 64px; }
+.page-section { padding-top: 18px; padding-bottom: 48px; }
+
+.compact-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+.notice-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
 
 /* ==========================================================================
    EDITORIAL STUDIO HEADER (ANTI-SLOP HERO)
@@ -280,15 +301,15 @@ code {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 24px;
+  padding: 20px;
 }
 .card-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
-  padding-bottom: 14px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
@@ -722,20 +743,20 @@ input:focus, select:focus, textarea:focus {
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
 }
 .stat-card {
-  padding: 16px 18px;
+  padding: 12px 14px;
   border-right: 1px solid var(--border);
 }
 .stat-card:last-child { border-right: none; }
 @media (max-width: 960px) {
   .stat-card { border-bottom: 1px solid var(--border); }
 }
-.stat-label { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.stat-label { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
 .stat-value {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 23px;
+  font-size: 20px;
   font-weight: 600;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 .stat-amber .stat-value { color: var(--warn); }
 .stat-red .stat-value { color: var(--danger); }
