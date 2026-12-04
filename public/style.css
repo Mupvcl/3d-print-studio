@@ -1097,3 +1097,44 @@ input:focus, select:focus, textarea:focus {
 .hero-banner, .card, .cust-order-card, .stat-card, .mgr-class-item {
   will-change: transform, opacity;
 }
+
+.comm-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 14px;
+}
+.comm-mgr-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.comm-mgr-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.comm-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px;
+  background: var(--surface-subtle);
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.comm-metrics strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  margin-top: 2px;
+}
+.comm-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}

@@ -221,6 +221,8 @@ function bindEvents() {
   document.getElementById('createManagerForm').addEventListener('submit', handleCreateManager);
   document.getElementById('acceptInviteForm').addEventListener('submit', handleAcceptInvite);
   document.getElementById('bankPricingForm').addEventListener('submit', handleSaveBankAndPricing);
+  document.getElementById('myBankForm').addEventListener('submit', handleSaveMyBank);
+  document.getElementById('mgrBankForm').addEventListener('submit', handleSaveMgrBank);
   document.getElementById('settingsForm').addEventListener('submit', handleSaveSettings);
   document.getElementById('changePassForm').addEventListener('submit', handleChangePassword);
 }
@@ -307,16 +309,19 @@ function switchMainView(view) {
 function switchManagerSubtab(subtab) {
   state.mgrSubtab = subtab;
   document.getElementById('mgrPanelOrders').classList.toggle('hidden', subtab !== 'orders');
+  document.getElementById('mgrPanelCommission').classList.toggle('hidden', subtab !== 'commission');
   document.getElementById('mgrPanelTeam').classList.toggle('hidden', subtab !== 'team');
   document.getElementById('mgrPanelSettings').classList.toggle('hidden', subtab !== 'settings');
 
   document.getElementById('subtabOrders').classList.toggle('active', subtab === 'orders');
+  document.getElementById('subtabCommission').classList.toggle('active', subtab === 'commission');
   document.getElementById('subtabTeam').classList.toggle('active', subtab === 'team');
   document.getElementById('subtabSettings').classList.toggle('active', subtab === 'settings');
 
   if (subtab === 'settings') populateSettingsForm();
+  if (subtab === 'commission') renderCommissionPanel();
   if (hasGsap()) {
-    const activePanel = subtab === 'orders' ? '#mgrPanelOrders' : subtab === 'team' ? '#mgrPanelTeam' : '#mgrPanelSettings';
+    const activePanel = subtab === 'orders' ? '#mgrPanelOrders' : subtab === 'commission' ? '#mgrPanelCommission' : subtab === 'team' ? '#mgrPanelTeam' : '#mgrPanelSettings';
     gsap.from(`${activePanel} .card`, { y: 18, opacity: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
     setTimeout(() => ScrollTrigger.refresh(), 60);
   }
@@ -851,6 +856,7 @@ async function loadManagerDashboard(animate = false) {
     renderManagerStats();
     renderManagerClassSidebar();
     renderManagerOrders();
+    renderCommissionPanel();
     renderTeamPanel();
     applySettingsUI();
     if (animate) animateManagerEntrance();
@@ -946,6 +952,14 @@ function renderManagerOrders() {
     `<option value="${esc(c.id)}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.name)}</option>`
   ).join('');
 
+  const mgrOptions = (selectedMgrId) => {
+    let opts = `<option value="">-- Chưa gán phụ trách --</option>`;
+    for (const m of state.managers) {
+      opts += `<option value="${esc(m.id)}" ${m.id === selectedMgrId ? 'selected' : ''}>👤 ${esc(m.name)}</option>`;
+    }
+    return opts;
+  };
+
   tbody.innerHTML = filtered.map(o => {
     const checked = state.bulkIds.has(o.id) ? 'checked' : '';
     const isErr = o.status === 'error';
@@ -1004,6 +1018,10 @@ function renderManagerOrders() {
               <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>
               <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Đã giao khách</option>
             </select>
+            <select class="status-mini-select" title="Người phụ trách chia hoa hồng 30%" onchange="changeOrderAssignee('${esc(o.id)}', this.value)">
+              ${mgrOptions(o.assignedToId)}
+            </select>
+            ${o.commissionPaid ? '<span class="badge badge-green">💸 Đã trả hoa hồng</span>' : ''}
           </div>
         </td>
         <td>
@@ -1419,22 +1437,26 @@ function renderTeamPanel() {
   const mgrEl = document.getElementById('managersList');
   mgrEl.innerHTML = state.managers.map(m => {
     const isSelf = state.session && m.id === state.session.managerId;
+    const rate = m.commissionRate !== null && m.commissionRate !== undefined ? m.commissionRate : (state.settings.commissionRate ?? 30);
+    const bankLabel = m.bankCode && m.bankAccountNo ? `${m.bankCode} · ${m.bankAccountNo}` : 'Chưa nhập STK';
     return `
       <div class="list-item-box">
         <div>
           <div>
             <strong>${esc(m.name)}</strong> (<code>@${esc(m.username)}</code>)
             <span class="badge ${m.role === 'owner' ? 'badge-purple' : 'badge-blue'}">${m.role === 'owner' ? 'Chủ xưởng' : 'Đồng quản lý'}</span>
+            <span class="badge badge-amber">Hoa hồng ${rate}%</span>
             ${!m.active ? '<span class="badge badge-gray">Đã khóa</span>' : ''}
           </div>
-          <div class="muted-text">Tạo bởi: ${esc(m.createdBy || 'system')}</div>
+          <div class="muted-text">STK nhận 30%: <code>${esc(bankLabel)}</code> • Tạo bởi: ${esc(m.createdBy || 'system')}</div>
         </div>
-        ${!isSelf ? `
-          <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">✏️ STK / %</button>
+          ${!isSelf ? `
             <button class="btn btn-outline btn-xs" onclick="toggleManagerActive('${esc(m.id)}', ${!m.active})">${m.active ? 'Tạm khóa' : 'Mở khóa'}</button>
             <button class="btn btn-danger-outline btn-xs" onclick="deleteManager('${esc(m.id)}')">Thu hồi</button>
-          </div>
-        ` : '<span class="muted-text">(Bạn)</span>'}
+          ` : '<span class="muted-text">(Bạn)</span>'}
+        </div>
       </div>
     `;
   }).join('');
@@ -1493,6 +1515,14 @@ function populateSettingsForm() {
   document.getElementById('setPricePerGram').value = state.settings.pricePerGram ?? 1500;
   document.getElementById('setPricePerHour').value = state.settings.pricePerHour ?? 10000;
   document.getElementById('setBaseFee').value = state.settings.baseFee ?? 0;
+  document.getElementById('setCommissionRate').value = state.settings.commissionRate ?? 30;
+
+  const me = state.managers.find(m => state.session && m.id === state.session.managerId);
+  if (me) {
+    document.getElementById('myBankCode').value = me.bankCode || '';
+    document.getElementById('myBankAccountNo').value = me.bankAccountNo || '';
+    document.getElementById('myBankAccountName').value = me.bankAccountName || '';
+  }
 
   document.getElementById('setCompanyName').value = state.settings.companyName || '';
   document.getElementById('setAnnouncement').value = state.settings.announcement || '';
@@ -1511,11 +1541,332 @@ async function handleSaveBankAndPricing(e) {
         bankAccountName: document.getElementById('setBankAccountName').value.trim(),
         pricePerGram: Number(document.getElementById('setPricePerGram').value || 0),
         pricePerHour: Number(document.getElementById('setPricePerHour').value || 0),
-        baseFee: Number(document.getElementById('setBaseFee').value || 0)
+        baseFee: Number(document.getElementById('setBaseFee').value || 0),
+        commissionRate: Number(document.getElementById('setCommissionRate').value ?? 30)
       })
     });
     state.settings = { ...state.settings, ...(data.settings || {}) };
     showToast('Đã lưu tài khoản ngân hàng QR & bảng giá tự động!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleSaveMyBank(e) {
+  e.preventDefault();
+  if (!state.session) return;
+  try {
+    await apiFetch('/api/admin/team/' + encodeURIComponent(state.session.managerId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bankCode: document.getElementById('myBankCode').value,
+        bankAccountNo: document.getElementById('myBankAccountNo').value.trim(),
+        bankAccountName: document.getElementById('myBankAccountName').value.trim()
+      })
+    });
+    showToast('Đã lưu STK nhận hoa hồng của bạn!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// =========================================================
+// COMMISSION 30% & PAYOUT QR LOGIC
+// =========================================================
+async function changeOrderAssignee(orderId, assignedToId) {
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assignedToId })
+    });
+    showToast('Đã cập nhật người phụ trách đơn!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function toggleOrderCommissionPaid(orderId, newVal) {
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commissionPaid: newVal })
+    });
+    showToast(newVal ? 'Đã đánh dấu trả hoa hồng 30%!' : 'Đã chuyển về chưa trả hoa hồng.', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function getOrderCommissionRate(order) {
+  const defaultRate = Number(state.settings.commissionRate ?? 30);
+  if (!order.assignedToId) return defaultRate;
+  const mgr = state.managers.find(m => m.id === order.assignedToId);
+  if (mgr && mgr.commissionRate !== null && mgr.commissionRate !== undefined) {
+    return Number(mgr.commissionRate);
+  }
+  return defaultRate;
+}
+
+function matchesMonthFilter(iso, mode) {
+  if (mode === 'all') return true;
+  if (!iso) return false;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return true;
+  const now = new Date();
+  if (mode === 'this_month') {
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  }
+  if (mode === 'last_month') {
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
+  }
+  return true;
+}
+
+function renderCommissionPanel() {
+  const filterSel = document.getElementById('commFilterManager');
+  if (!filterSel) return;
+  const prevVal = filterSel.value || 'all';
+  filterSel.innerHTML = '<option value="all">Tất cả quản lý</option>' +
+    state.managers.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') +
+    '<option value="unassigned">Chưa gán phụ trách</option>';
+  if ([...filterSel.options].some(op => op.value === prevVal)) filterSel.value = prevVal;
+
+  const monthMode = document.getElementById('commMonthFilter').value;
+  const mgrFilter = filterSel.value;
+  const paidFilter = document.getElementById('commPaidFilter').value;
+  const defaultRate = Number(state.settings.commissionRate ?? 30);
+
+  document.getElementById('commMgrPctLabel').textContent = defaultRate + '%';
+  document.getElementById('commShopPctLabel').textContent = (100 - defaultRate) + '%';
+
+  // Eligible orders: printed AND paid AND quotePrice > 0
+  const eligibleAll = state.mgrOrders.filter(o =>
+    o.isPrinted && o.isPaid && Number(o.quotePrice || 0) > 0 && matchesMonthFilter(o.createdAt, monthMode)
+  );
+
+  let sumRev = 0;
+  let sumMgrComm = 0;
+  let sumUnpaid = 0;
+
+  const perMgr = {};
+  for (const m of state.managers) {
+    perMgr[m.id] = {
+      mgr: m,
+      rate: m.commissionRate !== null && m.commissionRate !== undefined ? Number(m.commissionRate) : defaultRate,
+      count: 0,
+      rev: 0,
+      commTotal: 0,
+      commUnpaid: 0,
+      commPaid: 0,
+      unpaidIds: []
+    };
+  }
+
+  for (const o of eligibleAll) {
+    const price = Number(o.quotePrice || 0);
+    const rate = getOrderCommissionRate(o);
+    const comm = Math.round(price * rate / 100);
+    sumRev += price;
+    sumMgrComm += comm;
+    if (!o.commissionPaid) sumUnpaid += comm;
+
+    if (o.assignedToId && perMgr[o.assignedToId]) {
+      const bucket = perMgr[o.assignedToId];
+      bucket.count++;
+      bucket.rev += price;
+      bucket.commTotal += comm;
+      if (o.commissionPaid) {
+        bucket.commPaid += comm;
+      } else {
+        bucket.commUnpaid += comm;
+        bucket.unpaidIds.push(o.id);
+      }
+    }
+  }
+
+  document.getElementById('commTotalRev').textContent = sumRev.toLocaleString('vi-VN') + ' đ';
+  document.getElementById('commShopShare').textContent = (sumRev - sumMgrComm).toLocaleString('vi-VN') + ' đ';
+  document.getElementById('commMgrTotal').textContent = sumMgrComm.toLocaleString('vi-VN') + ' đ';
+  document.getElementById('commUnpaidTotal').textContent = sumUnpaid.toLocaleString('vi-VN') + ' đ';
+
+  // Render per-manager cards
+  const cardsEl = document.getElementById('commManagersSummary');
+  cardsEl.innerHTML = Object.values(perMgr).map(b => {
+    const m = b.mgr;
+    const hasBank = Boolean(m.bankCode && m.bankAccountNo);
+    return `
+      <div class="comm-mgr-card">
+        <div class="comm-mgr-head">
+          <div>
+            <div><strong>${esc(m.name)}</strong> <span class="badge ${m.role === 'owner' ? 'badge-purple' : 'badge-blue'}">${m.role === 'owner' ? 'Chủ xưởng' : 'Quản lý'}</span></div>
+            <div class="muted-text mono-text">Mức chia: ${b.rate}% · ${hasBank ? esc(m.bankCode + ' ' + m.bankAccountNo) : 'Chưa có STK'}</div>
+          </div>
+          <button type="button" class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">✏️ STK / %</button>
+        </div>
+        <div class="comm-metrics">
+          <div>
+            <span class="muted-text">Đơn hợp lệ (${b.count})</span>
+            <strong>${b.rev.toLocaleString('vi-VN')} đ</strong>
+          </div>
+          <div>
+            <span class="muted-text">Tổng hoa hồng (${b.rate}%)</span>
+            <strong>${b.commTotal.toLocaleString('vi-VN')} đ</strong>
+          </div>
+          <div>
+            <span class="muted-text">Chưa trả (Cần CK)</span>
+            <strong style="color:var(--danger);">${b.commUnpaid.toLocaleString('vi-VN')} đ</strong>
+          </div>
+          <div>
+            <span class="muted-text">Đã quyết toán</span>
+            <strong style="color:var(--ok);">${b.commPaid.toLocaleString('vi-VN')} đ</strong>
+          </div>
+        </div>
+        <div class="comm-actions">
+          ${b.commUnpaid > 0 ? `
+            <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(m.id)}', '${esc(b.unpaidIds.join(','))}', ${b.commUnpaid})">
+              💳 Hiện QR Trả ${b.commUnpaid.toLocaleString('vi-VN')}đ
+            </button>
+          ` : `<span class="badge badge-green">✓ Không còn nợ hoa hồng</span>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // Render breakdown table
+  const filteredRows = eligibleAll.filter(o => {
+    if (mgrFilter === 'unassigned' && o.assignedToId) return false;
+    else if (mgrFilter !== 'all' && mgrFilter !== 'unassigned' && o.assignedToId !== mgrFilter) return false;
+    if (paidFilter === 'unpaid' && o.commissionPaid) return false;
+    if (paidFilter === 'paid' && !o.commissionPaid) return false;
+    return true;
+  });
+
+  const tbody = document.getElementById('commOrdersTbody');
+  if (filteredRows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Chưa có đơn nào đủ điều kiện (cần tích cả Đã in xong &amp; Đã thanh toán).</div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filteredRows.map(o => {
+    const price = Number(o.quotePrice || 0);
+    const rate = getOrderCommissionRate(o);
+    const comm = Math.round(price * rate / 100);
+    const shop = price - comm;
+    return `
+      <tr class="${o.commissionPaid ? 'row-done' : ''}">
+        <td>
+          <div><strong>${esc(o.fileName)}</strong></div>
+          <div class="muted-text">${esc(o.studentName)} (${esc(o.studentId)}) • ${esc(o.className)}</div>
+        </td>
+        <td>
+          ${o.assignedToName ? `<strong>${esc(o.assignedToName)}</strong> <span class="badge badge-amber">${rate}%</span>` : '<span class="badge badge-red">Chưa gán người</span>'}
+        </td>
+        <td class="mono-text"><strong>${price.toLocaleString('vi-VN')} đ</strong></td>
+        <td class="mono-text">${shop.toLocaleString('vi-VN')} đ</td>
+        <td class="mono-text" style="color:var(--accent-hover);"><strong>${comm.toLocaleString('vi-VN')} đ</strong></td>
+        <td>
+          <button type="button" class="done-toggle-btn ${o.commissionPaid ? 'checked' : ''}" onclick="toggleOrderCommissionPaid('${esc(o.id)}', ${!o.commissionPaid})">
+            ${o.commissionPaid ? '✓ Đã trả 30%' : '○ Đánh dấu đã trả'}
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function openManagerBankModal(mgrId) {
+  const m = state.managers.find(x => x.id === mgrId);
+  if (!m) return;
+  document.getElementById('mgrBankTargetId').value = m.id;
+  document.getElementById('mgrBankModalTitle').textContent = 'STK & Hoa Hồng: ' + m.name;
+  document.getElementById('mgrBankCode').value = m.bankCode || '';
+  document.getElementById('mgrBankAccNo').value = m.bankAccountNo || '';
+  document.getElementById('mgrBankAccName').value = m.bankAccountName || '';
+  document.getElementById('mgrCommRateInput').value = (m.commissionRate !== null && m.commissionRate !== undefined) ? m.commissionRate : '';
+  openModal('mgrBankModal');
+}
+
+async function handleSaveMgrBank(e) {
+  e.preventDefault();
+  const id = document.getElementById('mgrBankTargetId').value;
+  const rateVal = document.getElementById('mgrCommRateInput').value;
+  try {
+    await apiFetch('/api/admin/team/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bankCode: document.getElementById('mgrBankCode').value,
+        bankAccountNo: document.getElementById('mgrBankAccNo').value.trim(),
+        bankAccountName: document.getElementById('mgrBankAccName').value.trim(),
+        commissionRate: rateVal === '' ? null : Number(rateVal)
+      })
+    });
+    closeModal('mgrBankModal');
+    showToast('Đã lưu STK & tỷ lệ hoa hồng!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function openCommissionPayoutModal(mgrId, idsCsv, amount) {
+  const m = state.managers.find(x => x.id === mgrId);
+  if (!m) return;
+  const box = document.getElementById('commPayoutContent');
+  const orderIds = idsCsv ? idsCsv.split(',').filter(Boolean) : [];
+  const rounded = Math.round(Number(amount || 0));
+
+  if (!m.bankCode || !m.bankAccountNo) {
+    box.innerHTML = `
+      <div class="info-callout" style="text-align:left;">
+        <strong>${esc(m.name)}</strong> chưa nhập số tài khoản ngân hàng.<br/>
+        Tổng hoa hồng cần trả: <strong>${rounded.toLocaleString('vi-VN')} đ</strong> (${orderIds.length} đơn).<br/><br/>
+        <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('commPayoutModal'); openManagerBankModal('${esc(m.id)}')">Nhập STK cho ${esc(m.name)} ngay</button>
+      </div>
+    `;
+    openModal('commPayoutModal');
+    return;
+  }
+
+  const addInfo = `HOA HONG 30 ${m.username}`.replace(/[^a-zA-Z0-9 _-]/g, '');
+  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(m.bankCode)}-${encodeURIComponent(m.bankAccountNo)}-compact2.png?amount=${rounded}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(m.bankAccountName || '')}`;
+  const bankLabel = BANK_NAMES[m.bankCode] || m.bankCode;
+
+  box.innerHTML = `
+    <img class="qr-img" src="${qrUrl}" alt="QR Trả Hoa Hồng VietQR" />
+    <div class="muted-text">Quét để chuyển tổng hoa hồng (${orderIds.length} đơn) cho <strong>${esc(m.name)}</strong></div>
+    <div class="qr-details">
+      <div class="qr-detail-row"><span>Ngân hàng:</span><strong>${esc(bankLabel)}</strong></div>
+      <div class="qr-detail-row"><span>Số tài khoản:</span><span><strong>${esc(m.bankAccountNo)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(m.bankAccountNo)}')">Copy</button></span></div>
+      ${m.bankAccountName ? `<div class="qr-detail-row"><span>Chủ tài khoản:</span><strong>${esc(m.bankAccountName)}</strong></div>` : ''}
+      <div class="qr-detail-row"><span>Số tiền 30%:</span><strong style="color:var(--danger);font-size:15px;">${rounded.toLocaleString('vi-VN')} đ</strong></div>
+      <div class="qr-detail-row"><span>Nội dung CK:</span><code>${esc(addInfo)}</code></div>
+    </div>
+    <button type="button" class="btn btn-success btn-lg" style="width:100%;" onclick="settleCommissionOrders('${esc(m.id)}', '${esc(idsCsv)}')">
+      ✓ Xác Nhận Đã Chuyển Khoản (Quyết Toán ${orderIds.length} Đơn)
+    </button>
+  `;
+  openModal('commPayoutModal');
+}
+
+async function settleCommissionOrders(mgrId, idsCsv) {
+  const orderIds = idsCsv ? idsCsv.split(',').filter(Boolean) : [];
+  try {
+    await apiFetch('/api/admin/commission/settle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ managerId: mgrId, orderIds })
+    });
+    closeModal('commPayoutModal');
+    showToast('Đã quyết toán hoa hồng thành công!', 'success');
+    await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
   }

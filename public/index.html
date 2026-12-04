@@ -221,6 +221,7 @@
         </div>
         <div class="mgr-subtabs">
           <button class="subtab-btn active" id="subtabOrders" onclick="switchManagerSubtab('orders')">Đơn Hàng &amp; Lớp</button>
+          <button class="subtab-btn" id="subtabCommission" onclick="switchManagerSubtab('commission')">Hoa Hồng 30%</button>
           <button class="subtab-btn" id="subtabTeam" onclick="switchManagerSubtab('team')">Share Quyền Quản Lý</button>
           <button class="subtab-btn" id="subtabSettings" onclick="switchManagerSubtab('settings')">QR Ngân Hàng, Đơn Giá &amp; Cài Đặt</button>
           <button class="btn btn-outline btn-sm" onclick="logoutManager()">Đăng xuất</button>
@@ -290,6 +291,7 @@
               <button class="btn btn-info btn-xs" onclick="runBulkAction('mark_printing')">Đánh dấu Đang In</button>
               <button class="btn btn-primary btn-xs" onclick="runBulkAction('mark_paid')">Đã Thanh Toán</button>
               <button class="btn btn-outline btn-xs" onclick="runBulkAction('mark_delivered')">Đã Giao Khách</button>
+              <button class="btn btn-outline btn-xs" onclick="runBulkAction('settle_commission')">Đã Trả Hoa Hồng 30%</button>
               <button class="btn btn-ghost btn-xs" onclick="clearBulkSelection()">Bỏ chọn</button>
             </div>
 
@@ -309,6 +311,74 @@
                 <tbody id="mgrOrdersTbody"></tbody>
               </table>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 1B: HOA HỒNG 30% & ĐỐI SOÁT -->
+      <div id="mgrPanelCommission" class="hidden">
+        <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+          <div class="stat-card">
+            <div class="stat-label">Doanh thu hợp lệ (Đã in &amp; Đã thu)</div>
+            <div class="stat-value" id="commTotalRev">0 đ</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Phần Xưởng Giữ (<span id="commShopPctLabel">70%</span>)</div>
+            <div class="stat-value" id="commShopShare">0 đ</div>
+          </div>
+          <div class="stat-card stat-amber">
+            <div class="stat-label">Tổng Hoa Hồng Quản Lý (<span id="commMgrPctLabel">30%</span>)</div>
+            <div class="stat-value" id="commMgrTotal">0 đ</div>
+          </div>
+          <div class="stat-card stat-red">
+            <div class="stat-label">Hoa Hồng Chưa Trả (Cần CK)</div>
+            <div class="stat-value" id="commUnpaidTotal">0 đ</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="orders-toolbar">
+            <div class="toolbar-left">
+              <h3>Bảng Đối Soát Hoa Hồng Theo Từng Quản Lý</h3>
+            </div>
+            <div class="toolbar-right">
+              <select id="commMonthFilter" onchange="renderCommissionPanel()">
+                <option value="all">Tất cả thời gian</option>
+                <option value="this_month">Tháng này</option>
+                <option value="last_month">Tháng trước</option>
+              </select>
+              <select id="commFilterManager" onchange="renderCommissionPanel()">
+                <option value="all">Tất cả quản lý</option>
+              </select>
+            </div>
+          </div>
+          <p class="muted-text small-note">Chỉ tính các đơn đã tích <strong>Đã in xong</strong> và <strong>Đã thanh toán</strong>. Cuối tuần bấm <strong>Hiện QR Trả 30%</strong> để quét 1 lần chuyển tổng tiền cho bạn quản lý.</p>
+          <div id="commManagersSummary" class="comm-cards-grid"></div>
+        </div>
+
+        <div class="card mt-20">
+          <div class="orders-toolbar">
+            <h3>Chi Tiết Các Đơn Đủ Điều Kiện Chia Hoa Hồng</h3>
+            <select id="commPaidFilter" onchange="renderCommissionPanel()">
+              <option value="all">Tất cả (Chưa trả &amp; Đã trả)</option>
+              <option value="unpaid">Chỉ đơn chưa trả hoa hồng</option>
+              <option value="paid">Chỉ đơn đã trả hoa hồng</option>
+            </select>
+          </div>
+          <div class="table-responsive">
+            <table class="orders-table">
+              <thead>
+                <tr>
+                  <th>Đơn &amp; Khách</th>
+                  <th>Người phụ trách</th>
+                  <th>Giá báo (100%)</th>
+                  <th>Xưởng giữ (70%)</th>
+                  <th>Hoa hồng (30%)</th>
+                  <th>Quyết toán</th>
+                </tr>
+              </thead>
+              <tbody id="commOrdersTbody"></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -439,8 +509,51 @@
                   <input type="number" id="setBaseFee" min="0" step="1000" class="mono-input" />
                 </div>
               </div>
+              <div class="form-group">
+                <label for="setCommissionRate">Tỷ lệ hoa hồng quản lý mặc định (%)</label>
+                <input type="number" id="setCommissionRate" min="0" max="100" step="1" class="mono-input" placeholder="30" />
+              </div>
 
               <button type="submit" class="btn btn-primary">Lưu Tài Khoản QR &amp; Bảng Giá</button>
+            </form>
+
+            <hr class="divider" />
+            <h3>Tài Khoản Cá Nhân Nhận Hoa Hồng (Của Bạn)</h3>
+            <p class="muted-text">Nhập STK ngân hàng của bạn để chủ xưởng bấm quét QR trả 30% hoa hồng cho bạn.</p>
+            <form id="myBankForm" class="form-stack mt-12">
+              <div class="form-group">
+                <label for="myBankCode">Ngân hàng của bạn</label>
+                <select id="myBankCode">
+                  <option value="">-- Chọn ngân hàng --</option>
+                  <option value="MB">MB Bank (Quân Đội)</option>
+                  <option value="VCB">Vietcombank</option>
+                  <option value="TCB">Techcombank</option>
+                  <option value="ICB">VietinBank</option>
+                  <option value="BIDV">BIDV</option>
+                  <option value="ACB">ACB</option>
+                  <option value="TPB">TPBank</option>
+                  <option value="VPB">VPBank</option>
+                  <option value="STB">Sacombank</option>
+                  <option value="VBA">Agribank</option>
+                  <option value="VIB">VIB</option>
+                  <option value="MSB">MSB</option>
+                  <option value="OCB">OCB</option>
+                  <option value="SHB">SHB</option>
+                  <option value="CAKE">Cake by VPBank</option>
+                  <option value="TIMO">Timo</option>
+                </select>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="myBankAccountNo">Số tài khoản của bạn</label>
+                  <input type="text" id="myBankAccountNo" placeholder="VD: 0987654321" class="mono-input" />
+                </div>
+                <div class="form-group">
+                  <label for="myBankAccountName">Tên chủ TK (không dấu)</label>
+                  <input type="text" id="myBankAccountName" placeholder="VD: TRAN HOANG NAM" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-outline">Lưu STK Nhận Hoa Hồng Của Tôi</button>
             </form>
           </div>
 
@@ -686,6 +799,72 @@
           <button type="submit" class="btn btn-primary">Kích Hoạt &amp; Vào Quản Lý</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MANAGER BANK & COMMISSION RATE MODAL -->
+  <div id="mgrBankModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('mgrBankModal')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="mgrBankModalTitle">Cài Đặt STK &amp; % Hoa Hồng</h3>
+        <button class="modal-close" onclick="closeModal('mgrBankModal')">&times;</button>
+      </div>
+      <form id="mgrBankForm" class="form-stack">
+        <input type="hidden" id="mgrBankTargetId" />
+        <div class="form-group">
+          <label for="mgrBankCode">Ngân hàng nhận hoa hồng</label>
+          <select id="mgrBankCode">
+            <option value="">-- Chọn ngân hàng --</option>
+            <option value="MB">MB Bank (Quân Đội)</option>
+            <option value="VCB">Vietcombank</option>
+            <option value="TCB">Techcombank</option>
+            <option value="ICB">VietinBank</option>
+            <option value="BIDV">BIDV</option>
+            <option value="ACB">ACB</option>
+            <option value="TPB">TPBank</option>
+            <option value="VPB">VPBank</option>
+            <option value="STB">Sacombank</option>
+            <option value="VBA">Agribank</option>
+            <option value="VIB">VIB</option>
+            <option value="MSB">MSB</option>
+            <option value="OCB">OCB</option>
+            <option value="SHB">SHB</option>
+            <option value="CAKE">Cake by VPBank</option>
+            <option value="TIMO">Timo</option>
+          </select>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="mgrBankAccNo">Số tài khoản</label>
+            <input type="text" id="mgrBankAccNo" class="mono-input" placeholder="0912345678" />
+          </div>
+          <div class="form-group">
+            <label for="mgrBankAccName">Tên chủ TK (không dấu)</label>
+            <input type="text" id="mgrBankAccName" placeholder="TRAN HOANG NAM" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="mgrCommRateInput">Tỷ lệ hoa hồng riêng % (để trống = dùng mặc định của xưởng)</label>
+          <input type="number" id="mgrCommRateInput" min="0" max="100" step="1" class="mono-input" placeholder="VD: 30" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('mgrBankModal')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu Thông Tin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- COMMISSION LUMP-SUM QR PAYOUT MODAL -->
+  <div id="commPayoutModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('commPayoutModal')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Quét QR Trả Hoa Hồng 30%</h3>
+        <button class="modal-close" onclick="closeModal('commPayoutModal')">&times;</button>
+      </div>
+      <div id="commPayoutContent" class="qr-pay-box"></div>
     </div>
   </div>
 
