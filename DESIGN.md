@@ -13,9 +13,10 @@
 - `--ink-muted`: `oklch(44% 0.02 45)` — Chữ metadata (đảm bảo ≥ 4.5:1 trên nền sáng)
 - `--line`: `oklch(22% 0.02 42)` — Đường viền chính `1.5px` sắc nét kiểu bản vẽ kỹ thuật
 - `--border`: `oklch(82% 0.025 50)` — Đường chia ô bên trong bảng và danh sách
-- `--accent`: `oklch(49.5% 0.195 36)` — Cam FPOLY đậm chuẩn tương phản ≥ 4.5:1 với chữ trắng
-- `--accent-bright`: `oklch(64% 0.21 38)` — Cam tươi cho thanh tiến độ và viền focus
-- `--accent-soft`: `oklch(94.5% 0.055 46)` — Nền nhấn cam nhạt cho trạng thái đang chọn
+- `--accent`: `#F37021` — Cam thương hiệu FPT Polytechnic chính thức
+- `--accent-hover`: `#E05D10` — Cam đậm khi hover
+- `--accent-fg`: `#18130F` — Chữ đen đậm trên nền cam `#F37021` (đạt tương phản > 7:1)
+- `--accent-soft`: `#FFF1E6` — Nền nhấn cam nhạt cho trạng thái đang chọn & callout
 - Semantic:
   - `--ok`: `oklch(44% 0.14 152)` (Đã in xong / Đã xác nhận)
   - `--info`: `oklch(45% 0.15 248)` (Đang in / Chuyển khoản)
