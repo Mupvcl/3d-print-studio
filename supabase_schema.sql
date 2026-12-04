@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS print_orders (
   id TEXT PRIMARY KEY,
   student_name TEXT NOT NULL,
   student_id TEXT NOT NULL,
+  customer_email TEXT NOT NULL DEFAULT '',
   class_id TEXT NOT NULL,
   class_name TEXT NOT NULL,
   file_name TEXT NOT NULL DEFAULT 'File in 3D',
@@ -98,6 +99,7 @@ ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS price_per_hour NUMERIC 
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS base_fee NUMERIC NOT NULL DEFAULT 0;
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS commission_rate NUMERIC NOT NULL DEFAULT 30;
 
+ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS customer_email TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS is_paid BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS payment_method TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS weight_grams NUMERIC NULL;
