@@ -783,8 +783,24 @@ function showManagerDashboardUI() {
   document.getElementById('managerDashboard').classList.remove('hidden');
   document.getElementById('mgrDisplayName').textContent = state.session.name;
   document.getElementById('mgrAvatar').textContent = (state.session.name || 'A').charAt(0).toUpperCase();
-  document.getElementById('mgrRoleBadge').textContent = state.session.role === 'owner' ? 'Chủ xưởng' : 'Đồng quản lý';
+  const isOwner = state.session.role === 'owner';
+  document.getElementById('mgrRoleBadge').textContent = isOwner ? 'Chủ xưởng' : 'Đồng quản lý';
   document.getElementById('mgrUsernameLine').textContent = '@' + state.session.username;
+
+  // Enforce role-based UI visibility
+  document.getElementById('subtabTeam').classList.toggle('hidden', !isOwner);
+  document.getElementById('ownerBankPricingSection')?.classList.toggle('hidden', !isOwner);
+  document.getElementById('ownerCompanySection')?.classList.toggle('hidden', !isOwner);
+  document.querySelectorAll('#bulkBar button[onclick*="mark_paid"], #bulkBar button[onclick*="settle_commission"]').forEach(btn => {
+    btn.classList.toggle('hidden', !isOwner);
+  });
+  if (!isOwner && state.mgrSubtab === 'team') {
+    switchManagerSubtab('orders');
+  }
+}
+
+function isOwnerSession() {
+  return Boolean(state.session && state.session.role === 'owner');
 }
 
 async function logoutManager() {
@@ -1008,9 +1024,13 @@ function renderManagerOrders() {
             <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
               ${o.isPrinted ? '✓ Đã in xong' : '○ Tích đã in xong'}
             </button>
-            <button type="button" class="paid-toggle-btn ${o.isPaid ? 'paid' : ''}" onclick="togglePaid('${esc(o.id)}', ${!o.isPaid})">
-              ${o.isPaid ? '💳 Đã thanh toán' : '○ Chưa thanh toán'}
-            </button>
+            ${isOwnerSession() ? `
+              <button type="button" class="paid-toggle-btn ${o.isPaid ? 'paid' : ''}" onclick="togglePaid('${esc(o.id)}', ${!o.isPaid})">
+                ${o.isPaid ? '💳 Đã thanh toán' : '○ Chưa thanh toán'}
+              </button>
+            ` : `
+              <span class="badge ${o.isPaid ? 'badge-blue' : 'badge-gray'}">${o.isPaid ? '💳 Đã thanh toán' : '○ Chưa thanh toán'}</span>
+            `}
             <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
               <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
               <option value="error" ${o.status === 'error' ? 'selected' : ''}>⚠️ File lỗi</option>
@@ -1018,9 +1038,13 @@ function renderManagerOrders() {
               <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>
               <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Đã giao khách</option>
             </select>
-            <select class="status-mini-select" title="Người phụ trách chia hoa hồng 30%" onchange="changeOrderAssignee('${esc(o.id)}', this.value)">
-              ${mgrOptions(o.assignedToId)}
-            </select>
+            ${isOwnerSession() ? `
+              <select class="status-mini-select" title="Người phụ trách chia hoa hồng 30%" onchange="changeOrderAssignee('${esc(o.id)}', this.value)">
+                ${mgrOptions(o.assignedToId)}
+              </select>
+            ` : `
+              <span class="badge badge-gray">👤 ${esc(o.assignedToName || 'Chưa gán')}</span>
+            `}
             ${o.commissionPaid ? '<span class="badge badge-green">💸 Đã trả hoa hồng</span>' : ''}
           </div>
         </td>
@@ -1523,10 +1547,46 @@ function populateSettingsForm() {
     document.getElementById('myBankAccountNo').value = me.bankAccountNo || '';
     document.getElementById('myBankAccountName').value = me.bankAccountName || '';
   }
+  validateMyBankForm();
 
   document.getElementById('setCompanyName').value = state.settings.companyName || '';
   document.getElementById('setAnnouncement').value = state.settings.announcement || '';
   document.getElementById('setMaterials').value = state.settings.defaultMaterials || '';
+}
+
+function isBankInputValid(bankCode, accNo) {
+  const cleanAcc = String(accNo || '').replace(/\s+/g, '');
+  return Boolean(bankCode) && /^[A-Za-z0-9]{6,20}$/.test(cleanAcc);
+}
+
+function validateMyBankForm() {
+  const bank = document.getElementById('myBankCode').value;
+  const acc = document.getElementById('myBankAccountNo').value;
+  const ok = isBankInputValid(bank, acc);
+  const btn = document.getElementById('btnSaveMyBank');
+  const hint = document.getElementById('myBankHint');
+  if (btn) btn.disabled = !ok;
+  if (hint) {
+    hint.textContent = ok
+      ? '✓ STK hợp lệ, bạn có thể bấm Lưu ngay.'
+      : 'Hãy chọn ngân hàng và nhập đủ STK (6–20 ký tự, không dấu cách) để lưu.';
+    hint.style.color = ok ? 'var(--ok)' : 'var(--ink-muted)';
+  }
+}
+
+function validateMgrBankForm() {
+  const bank = document.getElementById('mgrBankCode').value;
+  const acc = document.getElementById('mgrBankAccNo').value;
+  const ok = isBankInputValid(bank, acc);
+  const btn = document.getElementById('btnSaveMgrBank');
+  const hint = document.getElementById('mgrBankHint');
+  if (btn) btn.disabled = !ok;
+  if (hint) {
+    hint.textContent = ok
+      ? '✓ STK hợp lệ, bạn có thể bấm Lưu Thông Tin.'
+      : 'Vui lòng chọn ngân hàng và nhập đầy đủ STK (6–20 ký tự, không dấu cách) trước khi lưu.';
+    hint.style.color = ok ? 'var(--ok)' : 'var(--ink-muted)';
+  }
 }
 
 async function handleSaveBankAndPricing(e) {
@@ -1555,13 +1615,19 @@ async function handleSaveBankAndPricing(e) {
 async function handleSaveMyBank(e) {
   e.preventDefault();
   if (!state.session) return;
+  const bankCode = document.getElementById('myBankCode').value;
+  const bankAccountNo = document.getElementById('myBankAccountNo').value.replace(/\s+/g, '').trim();
+  if (!isBankInputValid(bankCode, bankAccountNo)) {
+    showToast('Vui lòng chọn ngân hàng và nhập đúng STK (6–20 ký tự) trước khi lưu!', 'error');
+    return;
+  }
   try {
     await apiFetch('/api/admin/team/' + encodeURIComponent(state.session.managerId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        bankCode: document.getElementById('myBankCode').value,
-        bankAccountNo: document.getElementById('myBankAccountNo').value.trim(),
+        bankCode,
+        bankAccountNo,
         bankAccountName: document.getElementById('myBankAccountName').value.trim()
       })
     });
@@ -1697,10 +1763,13 @@ function renderCommissionPanel() {
   document.getElementById('commUnpaidTotal').textContent = sumUnpaid.toLocaleString('vi-VN') + ' đ';
 
   // Render per-manager cards
+  const ownerView = isOwnerSession();
   const cardsEl = document.getElementById('commManagersSummary');
   cardsEl.innerHTML = Object.values(perMgr).map(b => {
     const m = b.mgr;
+    const isSelf = state.session && m.id === state.session.managerId;
     const hasBank = Boolean(m.bankCode && m.bankAccountNo);
+    const canEditBank = ownerView || isSelf;
     return `
       <div class="comm-mgr-card">
         <div class="comm-mgr-head">
@@ -1708,7 +1777,7 @@ function renderCommissionPanel() {
             <div><strong>${esc(m.name)}</strong> <span class="badge ${m.role === 'owner' ? 'badge-purple' : 'badge-blue'}">${m.role === 'owner' ? 'Chủ xưởng' : 'Quản lý'}</span></div>
             <div class="muted-text mono-text">Mức chia: ${b.rate}% · ${hasBank ? esc(m.bankCode + ' ' + m.bankAccountNo) : 'Chưa có STK'}</div>
           </div>
-          <button type="button" class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">✏️ STK / %</button>
+          ${canEditBank ? `<button type="button" class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">${ownerView ? '✏️ STK / %' : '✏️ Nhập STK'}</button>` : ''}
         </div>
         <div class="comm-metrics">
           <div>
@@ -1729,11 +1798,11 @@ function renderCommissionPanel() {
           </div>
         </div>
         <div class="comm-actions">
-          ${b.commUnpaid > 0 ? `
+          ${ownerView && b.commUnpaid > 0 ? `
             <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(m.id)}', '${esc(b.unpaidIds.join(','))}', ${b.commUnpaid})">
               💳 Hiện QR Trả ${b.commUnpaid.toLocaleString('vi-VN')}đ
             </button>
-          ` : `<span class="badge badge-green">✓ Không còn nợ hoa hồng</span>`}
+          ` : (b.commUnpaid > 0 ? `<span class="badge badge-amber">⏳ Chờ Chủ xưởng quyết toán</span>` : `<span class="badge badge-green">✓ Không còn nợ hoa hồng</span>`)}
         </div>
       </div>
     `;
@@ -1772,9 +1841,13 @@ function renderCommissionPanel() {
         <td class="mono-text">${shop.toLocaleString('vi-VN')} đ</td>
         <td class="mono-text" style="color:var(--accent-hover);"><strong>${comm.toLocaleString('vi-VN')} đ</strong></td>
         <td>
-          <button type="button" class="done-toggle-btn ${o.commissionPaid ? 'checked' : ''}" onclick="toggleOrderCommissionPaid('${esc(o.id)}', ${!o.commissionPaid})">
-            ${o.commissionPaid ? '✓ Đã trả 30%' : '○ Đánh dấu đã trả'}
-          </button>
+          ${ownerView ? `
+            <button type="button" class="done-toggle-btn ${o.commissionPaid ? 'checked' : ''}" onclick="toggleOrderCommissionPaid('${esc(o.id)}', ${!o.commissionPaid})">
+              ${o.commissionPaid ? '✓ Đã trả ' + rate + '%' : '○ Đánh dấu đã trả'}
+            </button>
+          ` : `
+            <span class="badge ${o.commissionPaid ? 'badge-green' : 'badge-amber'}">${o.commissionPaid ? '✓ Đã trả ' + rate + '%' : '○ Chờ quyết toán'}</span>
+          `}
         </td>
       </tr>
     `;
@@ -1784,32 +1857,67 @@ function renderCommissionPanel() {
 function openManagerBankModal(mgrId) {
   const m = state.managers.find(x => x.id === mgrId);
   if (!m) return;
+  const ownerView = isOwnerSession();
+  const isSelf = state.session && m.id === state.session.managerId;
+  if (!ownerView && !isSelf) {
+    showToast('Bạn chỉ có quyền cập nhật STK của chính mình.', 'error');
+    return;
+  }
+
   document.getElementById('mgrBankTargetId').value = m.id;
-  document.getElementById('mgrBankModalTitle').textContent = 'STK & Hoa Hồng: ' + m.name;
+  document.getElementById('mgrBankModalTitle').textContent = ownerView ? ('STK & Hoa Hồng: ' + m.name) : ('Cập Nhật STK Nhận Hoa Hồng: ' + m.name);
   document.getElementById('mgrBankCode').value = m.bankCode || '';
   document.getElementById('mgrBankAccNo').value = m.bankAccountNo || '';
   document.getElementById('mgrBankAccName').value = m.bankAccountName || '';
-  document.getElementById('mgrCommRateInput').value = (m.commissionRate !== null && m.commissionRate !== undefined) ? m.commissionRate : '';
+
+  const rateGroup = document.getElementById('mgrCommRateGroup');
+  const rateReadonly = document.getElementById('mgrCommRateReadonly');
+  const effectiveRate = (m.commissionRate !== null && m.commissionRate !== undefined) ? m.commissionRate : (state.settings.commissionRate ?? 30);
+
+  if (ownerView) {
+    rateGroup.classList.remove('hidden');
+    rateReadonly.classList.add('hidden');
+    document.getElementById('mgrCommRateInput').value = (m.commissionRate !== null && m.commissionRate !== undefined) ? m.commissionRate : '';
+  } else {
+    rateGroup.classList.add('hidden');
+    rateReadonly.classList.remove('hidden');
+    rateReadonly.innerHTML = `Mức chia hoa hồng của bạn: <strong>${effectiveRate}%</strong> (chỉ Chủ xưởng mới có quyền thay đổi).`;
+  }
+
+  validateMgrBankForm();
   openModal('mgrBankModal');
 }
 
 async function handleSaveMgrBank(e) {
   e.preventDefault();
   const id = document.getElementById('mgrBankTargetId').value;
-  const rateVal = document.getElementById('mgrCommRateInput').value;
+  const bankCode = document.getElementById('mgrBankCode').value;
+  const bankAccountNo = document.getElementById('mgrBankAccNo').value.replace(/\s+/g, '').trim();
+
+  if (!isBankInputValid(bankCode, bankAccountNo)) {
+    showToast('Vui lòng chọn ngân hàng và nhập đầy đủ STK (6–20 ký tự) trước khi lưu!', 'error');
+    return;
+  }
+
+  const payload = {
+    bankCode,
+    bankAccountNo,
+    bankAccountName: document.getElementById('mgrBankAccName').value.trim()
+  };
+
+  if (isOwnerSession()) {
+    const rateVal = document.getElementById('mgrCommRateInput').value;
+    payload.commissionRate = rateVal === '' ? null : Number(rateVal);
+  }
+
   try {
     await apiFetch('/api/admin/team/' + encodeURIComponent(id), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        bankCode: document.getElementById('mgrBankCode').value,
-        bankAccountNo: document.getElementById('mgrBankAccNo').value.trim(),
-        bankAccountName: document.getElementById('mgrBankAccName').value.trim(),
-        commissionRate: rateVal === '' ? null : Number(rateVal)
-      })
+      body: JSON.stringify(payload)
     });
     closeModal('mgrBankModal');
-    showToast('Đã lưu STK & tỷ lệ hoa hồng!', 'success');
+    showToast('Đã lưu thông tin STK thành công!', 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');

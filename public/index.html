@@ -456,74 +456,76 @@
       <div id="mgrPanelSettings" class="hidden">
         <div class="team-grid">
           <div class="card">
-            <h3>Tài Khoản Ngân Hàng Nhận Tiền (VietQR)</h3>
-            <p class="muted-text">Cấu hình 1 lần — khi báo giá xong, khách bấm nút thanh toán sẽ tự hiện mã QR đúng số tiền và nội dung chuyển khoản.</p>
-            <form id="bankPricingForm" class="form-stack mt-12">
-              <div class="form-group">
-                <label for="setBankCode">Ngân hàng</label>
-                <select id="setBankCode">
-                  <option value="">-- Chọn ngân hàng --</option>
-                  <option value="MB">MB Bank (Quân Đội)</option>
-                  <option value="VCB">Vietcombank</option>
-                  <option value="TCB">Techcombank</option>
-                  <option value="ICB">VietinBank</option>
-                  <option value="BIDV">BIDV</option>
-                  <option value="ACB">ACB</option>
-                  <option value="TPB">TPBank</option>
-                  <option value="VPB">VPBank</option>
-                  <option value="STB">Sacombank</option>
-                  <option value="VBA">Agribank</option>
-                  <option value="VIB">VIB</option>
-                  <option value="MSB">MSB</option>
-                  <option value="OCB">OCB</option>
-                  <option value="SHB">SHB</option>
-                  <option value="CAKE">Cake by VPBank</option>
-                  <option value="TIMO">Timo</option>
-                </select>
-              </div>
-              <div class="form-row-2">
+            <div id="ownerBankPricingSection">
+              <h3>Tài Khoản Ngân Hàng Nhận Tiền (VietQR)</h3>
+              <p class="muted-text">Cấu hình 1 lần — khi báo giá xong, khách bấm nút thanh toán sẽ tự hiện mã QR đúng số tiền và nội dung chuyển khoản.</p>
+              <form id="bankPricingForm" class="form-stack mt-12">
                 <div class="form-group">
-                  <label for="setBankAccountNo">Số tài khoản</label>
-                  <input type="text" id="setBankAccountNo" placeholder="VD: 0912345678" class="mono-input" />
+                  <label for="setBankCode">Ngân hàng</label>
+                  <select id="setBankCode">
+                    <option value="">-- Chọn ngân hàng --</option>
+                    <option value="MB">MB Bank (Quân Đội)</option>
+                    <option value="VCB">Vietcombank</option>
+                    <option value="TCB">Techcombank</option>
+                    <option value="ICB">VietinBank</option>
+                    <option value="BIDV">BIDV</option>
+                    <option value="ACB">ACB</option>
+                    <option value="TPB">TPBank</option>
+                    <option value="VPB">VPBank</option>
+                    <option value="STB">Sacombank</option>
+                    <option value="VBA">Agribank</option>
+                    <option value="VIB">VIB</option>
+                    <option value="MSB">MSB</option>
+                    <option value="OCB">OCB</option>
+                    <option value="SHB">SHB</option>
+                    <option value="CAKE">Cake by VPBank</option>
+                    <option value="TIMO">Timo</option>
+                  </select>
                 </div>
-                <div class="form-group">
-                  <label for="setBankAccountName">Tên chủ tài khoản (không dấu)</label>
-                  <input type="text" id="setBankAccountName" placeholder="VD: NGUYEN VAN AN" />
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="setBankAccountNo">Số tài khoản</label>
+                    <input type="text" id="setBankAccountNo" placeholder="VD: 0912345678" class="mono-input" />
+                  </div>
+                  <div class="form-group">
+                    <label for="setBankAccountName">Tên chủ tài khoản (không dấu)</label>
+                    <input type="text" id="setBankAccountName" placeholder="VD: NGUYEN VAN AN" />
+                  </div>
                 </div>
-              </div>
 
+                <hr class="divider" />
+                <h3>Đơn Giá Tính Tiền Tự Động</h3>
+                <p class="muted-text">Công thức: <code>(Gram × Giá/gram + Giờ in × Giá/giờ + Phí cố định) × Số lượng</code></p>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="setPricePerGram">Giá / 1 gram (đ)</label>
+                    <input type="number" id="setPricePerGram" min="0" step="100" class="mono-input" />
+                  </div>
+                  <div class="form-group">
+                    <label for="setPricePerHour">Giá / 1 giờ in (đ)</label>
+                    <input type="number" id="setPricePerHour" min="0" step="1000" class="mono-input" />
+                  </div>
+                  <div class="form-group">
+                    <label for="setBaseFee">Phí cố định (đ)</label>
+                    <input type="number" id="setBaseFee" min="0" step="1000" class="mono-input" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="setCommissionRate">Tỷ lệ hoa hồng quản lý mặc định (%)</label>
+                  <input type="number" id="setCommissionRate" min="0" max="100" step="1" class="mono-input" placeholder="30" />
+                </div>
+
+                <button type="submit" class="btn btn-primary">Lưu Tài Khoản QR &amp; Bảng Giá</button>
+              </form>
               <hr class="divider" />
-              <h3>Đơn Giá Tính Tiền Tự Động</h3>
-              <p class="muted-text">Công thức: <code>(Gram × Giá/gram + Giờ in × Giá/giờ + Phí cố định) × Số lượng</code></p>
-              <div class="form-row-3">
-                <div class="form-group">
-                  <label for="setPricePerGram">Giá / 1 gram (đ)</label>
-                  <input type="number" id="setPricePerGram" min="0" step="100" class="mono-input" />
-                </div>
-                <div class="form-group">
-                  <label for="setPricePerHour">Giá / 1 giờ in (đ)</label>
-                  <input type="number" id="setPricePerHour" min="0" step="1000" class="mono-input" />
-                </div>
-                <div class="form-group">
-                  <label for="setBaseFee">Phí cố định (đ)</label>
-                  <input type="number" id="setBaseFee" min="0" step="1000" class="mono-input" />
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="setCommissionRate">Tỷ lệ hoa hồng quản lý mặc định (%)</label>
-                <input type="number" id="setCommissionRate" min="0" max="100" step="1" class="mono-input" placeholder="30" />
-              </div>
+            </div>
 
-              <button type="submit" class="btn btn-primary">Lưu Tài Khoản QR &amp; Bảng Giá</button>
-            </form>
-
-            <hr class="divider" />
             <h3>Tài Khoản Cá Nhân Nhận Hoa Hồng (Của Bạn)</h3>
-            <p class="muted-text">Nhập STK ngân hàng của bạn để chủ xưởng bấm quét QR trả 30% hoa hồng cho bạn.</p>
+            <p class="muted-text">Chọn ngân hàng và nhập đầy đủ STK của bạn (6–20 ký tự) trước khi bấm Lưu.</p>
             <form id="myBankForm" class="form-stack mt-12">
               <div class="form-group">
-                <label for="myBankCode">Ngân hàng của bạn</label>
-                <select id="myBankCode">
+                <label for="myBankCode">Ngân hàng của bạn <span class="req">*</span></label>
+                <select id="myBankCode" required onchange="validateMyBankForm()">
                   <option value="">-- Chọn ngân hàng --</option>
                   <option value="MB">MB Bank (Quân Đội)</option>
                   <option value="VCB">Vietcombank</option>
@@ -545,20 +547,21 @@
               </div>
               <div class="form-row-2">
                 <div class="form-group">
-                  <label for="myBankAccountNo">Số tài khoản của bạn</label>
-                  <input type="text" id="myBankAccountNo" placeholder="VD: 0987654321" class="mono-input" />
+                  <label for="myBankAccountNo">Số tài khoản của bạn <span class="req">*</span></label>
+                  <input type="text" id="myBankAccountNo" required placeholder="VD: 0987654321" class="mono-input" oninput="validateMyBankForm()" />
                 </div>
                 <div class="form-group">
                   <label for="myBankAccountName">Tên chủ TK (không dấu)</label>
                   <input type="text" id="myBankAccountName" placeholder="VD: TRAN HOANG NAM" />
                 </div>
               </div>
-              <button type="submit" class="btn btn-outline">Lưu STK Nhận Hoa Hồng Của Tôi</button>
+              <div id="myBankHint" class="muted-text">Hãy chọn ngân hàng và nhập đủ STK (ít nhất 6 ký tự) để lưu.</div>
+              <button type="submit" id="btnSaveMyBank" class="btn btn-primary" disabled>Lưu STK Nhận Hoa Hồng Của Tôi</button>
             </form>
           </div>
 
           <div class="card">
-            <h3>Link Gửi Khách &amp; Thông Tin Công Ty</h3>
+            <h3>Link Gửi Khách &amp; Bảo Mật</h3>
             <div class="form-stack mt-12">
               <div class="form-group">
                 <label>Link trang web gửi khách hàng</label>
@@ -570,23 +573,24 @@
               <div class="info-callout" id="storageStatusBox"></div>
             </div>
 
-            <form id="settingsForm" class="form-stack mt-12">
-              <div class="form-group">
-                <label for="setCompanyName">Tên công ty / Xưởng in 3D</label>
-                <input type="text" id="setCompanyName" required />
-              </div>
-              <div class="form-group">
-                <label for="setAnnouncement">Thông báo hiển thị cho khách</label>
-                <textarea id="setAnnouncement" rows="2"></textarea>
-              </div>
-              <div class="form-group">
-                <label for="setMaterials">Danh sách chất liệu (cách nhau bằng dấu phẩy)</label>
-                <input type="text" id="setMaterials" />
-              </div>
-              <button type="submit" class="btn btn-outline">Lưu Thông Tin Công Ty</button>
-            </form>
-
-            <hr class="divider" />
+            <div id="ownerCompanySection">
+              <form id="settingsForm" class="form-stack mt-12">
+                <div class="form-group">
+                  <label for="setCompanyName">Tên công ty / Xưởng in 3D</label>
+                  <input type="text" id="setCompanyName" required />
+                </div>
+                <div class="form-group">
+                  <label for="setAnnouncement">Thông báo hiển thị cho khách</label>
+                  <textarea id="setAnnouncement" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="setMaterials">Danh sách chất liệu (cách nhau bằng dấu phẩy)</label>
+                  <input type="text" id="setMaterials" />
+                </div>
+                <button type="submit" class="btn btn-outline">Lưu Thông Tin Công Ty</button>
+              </form>
+              <hr class="divider" />
+            </div>
             <h4>Đổi Mật Khẩu Của Bạn</h4>
             <form id="changePassForm" class="form-stack mt-12">
               <div class="form-row-2">
@@ -813,8 +817,8 @@
       <form id="mgrBankForm" class="form-stack">
         <input type="hidden" id="mgrBankTargetId" />
         <div class="form-group">
-          <label for="mgrBankCode">Ngân hàng nhận hoa hồng</label>
-          <select id="mgrBankCode">
+          <label for="mgrBankCode">Ngân hàng nhận hoa hồng <span class="req">*</span></label>
+          <select id="mgrBankCode" required onchange="validateMgrBankForm()">
             <option value="">-- Chọn ngân hàng --</option>
             <option value="MB">MB Bank (Quân Đội)</option>
             <option value="VCB">Vietcombank</option>
@@ -836,21 +840,23 @@
         </div>
         <div class="form-row-2">
           <div class="form-group">
-            <label for="mgrBankAccNo">Số tài khoản</label>
-            <input type="text" id="mgrBankAccNo" class="mono-input" placeholder="0912345678" />
+            <label for="mgrBankAccNo">Số tài khoản <span class="req">*</span></label>
+            <input type="text" id="mgrBankAccNo" required class="mono-input" placeholder="0912345678" oninput="validateMgrBankForm()" />
           </div>
           <div class="form-group">
             <label for="mgrBankAccName">Tên chủ TK (không dấu)</label>
             <input type="text" id="mgrBankAccName" placeholder="TRAN HOANG NAM" />
           </div>
         </div>
-        <div class="form-group">
-          <label for="mgrCommRateInput">Tỷ lệ hoa hồng riêng % (để trống = dùng mặc định của xưởng)</label>
+        <div class="form-group" id="mgrCommRateGroup">
+          <label for="mgrCommRateInput">Tỷ lệ hoa hồng riêng % (chỉ Chủ xưởng được sửa)</label>
           <input type="number" id="mgrCommRateInput" min="0" max="100" step="1" class="mono-input" placeholder="VD: 30" />
         </div>
+        <div id="mgrCommRateReadonly" class="info-callout hidden"></div>
+        <div id="mgrBankHint" class="muted-text">Vui lòng chọn ngân hàng và nhập đầy đủ STK (ít nhất 6 ký tự) trước khi lưu.</div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal('mgrBankModal')">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Thông Tin</button>
+          <button type="submit" id="btnSaveMgrBank" class="btn btn-primary" disabled>Lưu Thông Tin</button>
         </div>
       </form>
     </div>
