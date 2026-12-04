@@ -67,9 +67,131 @@ function saveStudentLocal(name, studentId, className) {
 // =========================================================
 // INITIALIZATION
 // =========================================================
+let custBatchTriggers = [];
+let mgrBatchTriggers = [];
+let initialHeroAnimated = false;
+
+function hasGsap() {
+  if (typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined') return false;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  return true;
+}
+
+function initGsapAnimations() {
+  if (!hasGsap()) return;
+  gsap.registerPlugin(ScrollTrigger);
+
+  // 1. Scroll progress bar under topbar
+  gsap.to('#scrollProgressBar', {
+    scaleX: 1,
+    ease: 'none',
+    scrollTrigger: {
+      trigger: document.documentElement,
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: 0.2
+    }
+  });
+
+  // 2. Topbar glass elevation on scroll
+  ScrollTrigger.create({
+    start: 'top -24',
+    onEnter: () => document.querySelector('.topbar')?.classList.add('scrolled'),
+    onLeaveBack: () => document.querySelector('.topbar')?.classList.remove('scrolled')
+  });
+
+  // 3. Hero entrance + subtle scroll parallax (like gsap.com)
+  if (!initialHeroAnimated) {
+    initialHeroAnimated = true;
+    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    tl.from('.hero-banner', { y: 24, opacity: 0, duration: 0.65, clearProps: 'transform,opacity' })
+      .from('.hero-steps .step-pill', { y: 16, opacity: 0, duration: 0.45, stagger: 0.09, clearProps: 'transform,opacity' }, '-=0.35')
+      .from('#customerView .upload-card, #customerView .tracker-card', { y: 28, opacity: 0, duration: 0.55, stagger: 0.12, clearProps: 'transform,opacity' }, '-=0.3');
+
+    gsap.to('.hero-banner', {
+      y: -16,
+      scale: 0.985,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '.hero-banner',
+        start: 'top 80px',
+        end: 'bottom top',
+        scrub: 0.5
+      }
+    });
+  }
+}
+
+function animateCustomerCards() {
+  if (!hasGsap()) return;
+  custBatchTriggers.forEach(t => t.kill());
+  custBatchTriggers = [];
+
+  const cards = document.querySelectorAll('#custOrdersList .cust-order-card');
+  if (!cards.length) return;
+
+  gsap.set(cards, { opacity: 0, y: 26 });
+  custBatchTriggers = ScrollTrigger.batch(cards, {
+    start: 'top 93%',
+    once: true,
+    onEnter: (batch) => {
+      gsap.to(batch, {
+        opacity: 1,
+        y: 0,
+        duration: 0.48,
+        stagger: 0.06,
+        ease: 'power3.out',
+        overwrite: true,
+        clearProps: 'transform,opacity'
+      });
+    }
+  });
+  ScrollTrigger.refresh();
+}
+
+function animateManagerEntrance() {
+  if (!hasGsap()) return;
+  gsap.from('#mgrPanelOrders .stat-card', {
+    y: 20,
+    opacity: 0,
+    duration: 0.42,
+    stagger: 0.06,
+    ease: 'power2.out',
+    clearProps: 'transform,opacity'
+  });
+  animateManagerTableRows();
+}
+
+function animateManagerTableRows() {
+  if (!hasGsap()) return;
+  mgrBatchTriggers.forEach(t => t.kill());
+  mgrBatchTriggers = [];
+
+  const rows = document.querySelectorAll('#mgrOrdersTbody tr');
+  if (!rows.length) return;
+  gsap.set(rows, { opacity: 0, y: 16 });
+  mgrBatchTriggers = ScrollTrigger.batch(rows, {
+    start: 'top 95%',
+    once: true,
+    onEnter: (batch) => {
+      gsap.to(batch, {
+        opacity: 1,
+        y: 0,
+        duration: 0.35,
+        stagger: 0.04,
+        ease: 'power2.out',
+        overwrite: true,
+        clearProps: 'transform,opacity'
+      });
+    }
+  });
+  ScrollTrigger.refresh();
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   renderDriveLinkRows();
   bindEvents();
+  initGsapAnimations();
   await refreshPublicData();
   applySavedStudentToForm();
 
@@ -177,8 +299,9 @@ function switchMainView(view) {
   if (view === 'customer') {
     refreshPublicData();
   } else if (state.session) {
-    loadManagerDashboard();
+    loadManagerDashboard(true);
   }
+  if (hasGsap()) setTimeout(() => ScrollTrigger.refresh(), 60);
 }
 
 function switchManagerSubtab(subtab) {
@@ -192,9 +315,23 @@ function switchManagerSubtab(subtab) {
   document.getElementById('subtabSettings').classList.toggle('active', subtab === 'settings');
 
   if (subtab === 'settings') populateSettingsForm();
+  if (hasGsap()) {
+    const activePanel = subtab === 'orders' ? '#mgrPanelOrders' : subtab === 'team' ? '#mgrPanelTeam' : '#mgrPanelSettings';
+    gsap.from(`${activePanel} .card`, { y: 18, opacity: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
+    setTimeout(() => ScrollTrigger.refresh(), 60);
+  }
 }
 
-function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function openModal(id) {
+  const modal = document.getElementById(id);
+  modal.classList.remove('hidden');
+  if (hasGsap()) {
+    const box = modal.querySelector('.modal-box');
+    if (box) {
+      gsap.fromTo(box, { scale: 0.93, y: 16, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.25, ease: 'back.out(1.4)', clearProps: 'transform,opacity' });
+    }
+  }
+}
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
 function copyInputValue(inputId) {
@@ -259,7 +396,7 @@ async function refreshPublicData(silent = false) {
     renderClassDatalist();
     renderCustomerClassTabs();
     renderSavedStudentBanner();
-    renderCustomerOrders();
+    renderCustomerOrders(!silent);
 
     const pendingCount = state.publicOrders.filter(o => !o.isPrinted && o.status !== 'delivered').length;
     const badge = document.getElementById('navPendingBadge');
@@ -419,10 +556,10 @@ function renderCustomerClassTabs() {
 function selectCustomerClass(clsId) {
   state.custSelectedClassId = clsId;
   renderCustomerClassTabs();
-  renderCustomerOrders();
+  renderCustomerOrders(true);
 }
 
-function renderCustomerOrders() {
+function renderCustomerOrders(animate = true) {
   const q = document.getElementById('custSearchInput').value.trim().toLowerCase();
   const statusF = document.getElementById('custStatusFilter').value;
   const listEl = document.getElementById('custOrdersList');
@@ -493,6 +630,9 @@ function renderCustomerOrders() {
       </div>
     `;
   }).join('');
+
+  if (animate) animateCustomerCards();
+  else if (hasGsap()) ScrollTrigger.refresh();
 }
 
 // =========================================================
@@ -695,7 +835,7 @@ async function handleAcceptInvite(e) {
 // =========================================================
 // MANAGER DASHBOARD
 // =========================================================
-async function loadManagerDashboard() {
+async function loadManagerDashboard(animate = false) {
   if (!state.session) return;
   try {
     const data = await apiFetch('/api/admin/dashboard');
@@ -713,6 +853,8 @@ async function loadManagerDashboard() {
     renderManagerOrders();
     renderTeamPanel();
     applySettingsUI();
+    if (animate) animateManagerEntrance();
+    else if (hasGsap()) setTimeout(() => ScrollTrigger.refresh(), 40);
   } catch (err) {
     showToast(err.message, 'error');
   }
