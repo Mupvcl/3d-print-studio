@@ -1076,6 +1076,7 @@ function renderManagerOrders() {
           <div style="display:flex;flex-direction:column;gap:5px;">
             <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">⚠️ Báo lỗi</button>
             ${isErr ? `<button type="button" class="btn btn-primary btn-xs" onclick="openErrorModal('${esc(o.id)}')">✉️ Mail lỗi</button>` : ''}
+            ${(o.isPrinted || o.status === 'done' || o.status === 'delivered') ? `<button type="button" class="btn btn-success btn-xs" onclick="openDoneMailModal('${esc(o.id)}')">✉️ Mail xong</button>` : ''}
             <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">🗑️ Xóa</button>
           </div>
         </td>
@@ -1148,6 +1149,7 @@ async function togglePrinted(orderId, newVal) {
     });
     showToast(newVal ? 'Đã tích hoàn thành in!' : 'Đã bỏ tích hoàn thành.', 'success');
     await loadManagerDashboard();
+    if (newVal) openDoneMailModal(orderId);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1189,6 +1191,7 @@ async function changeOrderStatus(orderId, newStatus) {
     });
     showToast('Đã cập nhật trạng thái!', 'success');
     await loadManagerDashboard();
+    if (newStatus === 'done') openDoneMailModal(orderId);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1314,12 +1317,19 @@ async function handleSaveQuote(e) {
 // REPORT FILE ERROR MODAL (MANAGER)
 // =========================================================
 let lastErrorMailText = '';
+let activeDoneMailRecipient = '';
+
+function buildComposeLinks(to, subject, body) {
+  const cleanTo = String(to || '').trim();
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(cleanTo)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mailtoUrl = `mailto:${encodeURIComponent(cleanTo)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return { to: cleanTo, subject, body, gmailUrl, mailtoUrl };
+}
 
 function buildErrorMailContent(order, reason) {
   const studio = state.settings.companyName || 'Xưởng in 3D FPOLY';
-  const to = (order && order.customerEmail) ? order.customerEmail.trim() : '';
   const subject = `[${studio}] File in 3D "${order.fileName}" bị lỗi - Lớp ${order.className}`;
-  const bodyLines = [
+  const body = [
     `Chào ${order.studentName} (${order.studentId}),`,
     ``,
     `File "${order.fileName}" (Lớp ${order.className}) bạn gửi tới ${studio} hiện gặp lỗi kỹ thuật nên chưa thể in:`,
@@ -1329,11 +1339,64 @@ function buildErrorMailContent(order, reason) {
     ``,
     `Trân trọng,`,
     studio
+  ].join('\n');
+  return buildComposeLinks(order && order.customerEmail, subject, body);
+}
+
+function buildDoneMailContent(order) {
+  const studio = state.settings.companyName || 'Xưởng in 3D FPOLY';
+  const subject = `[${studio}] Bản in "${order.fileName}" đã in xong - Lớp ${order.className}`;
+  const price = Number(order.quotePrice || 0);
+  const lines = [
+    `Chào ${order.studentName} (${order.studentId}),`,
+    ``,
+    `Bản in 3D "${order.fileName}" (Lớp ${order.className}, SL: ${order.quantity || 1}) của bạn đã được ${studio} in xong!`
   ];
-  const body = bodyLines.join('\n');
-  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-  return { to, subject, body, gmailUrl, mailtoUrl };
+  if (price > 0) {
+    lines.push(
+      order.isPaid
+        ? `- Thanh toán: Đã xác nhận (${price.toLocaleString('vi-VN')} đ).`
+        : `- Chi phí in: ${price.toLocaleString('vi-VN')} đ (mở ${window.location.origin}, nhập MSSV "${order.studentId}" để quét QR hoặc trả tiền mặt khi nhận đồ).`
+    );
+  }
+  lines.push(
+    ``,
+    `Bạn vui lòng liên hệ xưởng để nhận sản phẩm nhé.`,
+    ``,
+    `Trân trọng,`,
+    studio
+  );
+  return buildComposeLinks(order && order.customerEmail, subject, lines.join('\n'));
+}
+
+function openDoneMailModal(orderId) {
+  const o = state.mgrOrders.find(x => x.id === orderId);
+  if (!o) return;
+  const info = buildDoneMailContent(o);
+  activeDoneMailRecipient = info.to;
+
+  document.getElementById('doneMailSummary').innerHTML = info.to
+    ? `<strong>✉️ Người nhận:</strong> <code>${esc(info.to)}</code> • ${esc(o.studentName)} (${esc(o.studentId)})`
+    : `<strong>⚠️ Đơn này chưa có Email khách</strong> (${esc(o.studentName)}). Bấm "Mở Gmail Gửi Ngay" rồi tự điền địa chỉ nhận.`;
+
+  document.getElementById('doneMailSubject').value = info.subject;
+  document.getElementById('doneMailBody').value = info.body;
+  syncDoneMailLinks();
+  openModal('doneMailModal');
+}
+
+function syncDoneMailLinks() {
+  const subject = document.getElementById('doneMailSubject').value;
+  const body = document.getElementById('doneMailBody').value;
+  const links = buildComposeLinks(activeDoneMailRecipient, subject, body);
+  document.getElementById('btnOpenGmailDone').href = links.gmailUrl;
+  document.getElementById('btnOpenMailtoDone').href = links.mailtoUrl;
+}
+
+function copyDoneMailBody() {
+  const subject = document.getElementById('doneMailSubject').value;
+  const body = document.getElementById('doneMailBody').value;
+  copyText(`Người nhận: ${activeDoneMailRecipient || '(Chưa có email)'}\nTiêu đề: ${subject}\n\n${body}`);
 }
 
 function showErrorMailBox(order, reason) {

@@ -76,7 +76,7 @@
               <datalist id="classDatalist"></datalist>
             </div>
             <div class="form-group">
-              <label for="inpCustomerEmail">Email nhận báo lỗi <span class="req">*</span></label>
+              <label for="inpCustomerEmail">Email thông báo <span class="req">*</span></label>
               <input type="email" id="inpCustomerEmail" required placeholder="anv@fpt.edu.vn" />
             </div>
           </div>
@@ -685,6 +685,36 @@
           <a id="btnOpenGmailError" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">✉️ Mở Gmail Gửi Ngay</a>
           <a id="btnOpenMailtoError" class="btn btn-outline btn-sm" href="#">📧 Mở App Mail</a>
           <button type="button" class="btn btn-outline btn-sm" onclick="copyErrorMailBody()">📋 Copy Nội Dung</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINTED DONE EMAIL MODAL (MANAGER) -->
+  <div id="doneMailModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('doneMailModal')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>✉️ Gửi Mail Báo Đã In Xong</h3>
+        <button class="modal-close" onclick="closeModal('doneMailModal')">&times;</button>
+      </div>
+      <div class="form-stack">
+        <div class="info-callout" id="doneMailSummary"></div>
+        <div class="form-group">
+          <label for="doneMailSubject">Tiêu đề email</label>
+          <input type="text" id="doneMailSubject" oninput="syncDoneMailLinks()" />
+        </div>
+        <div class="form-group">
+          <label for="doneMailBody">Nội dung gửi khách (có thể sửa thêm địa điểm/giờ nhận)</label>
+          <textarea id="doneMailBody" rows="6" oninput="syncDoneMailLinks()"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a id="btnOpenGmailDone" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">✉️ Mở Gmail Gửi Ngay</a>
+          <a id="btnOpenMailtoDone" class="btn btn-outline btn-sm" href="#">📧 Mở App Mail</a>
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyDoneMailBody()">📋 Copy Nội Dung</button>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('doneMailModal')">Để sau</button>
         </div>
       </div>
     </div>
