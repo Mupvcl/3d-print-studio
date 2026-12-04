@@ -615,7 +615,7 @@ function renderCustomerOrders(animate = true) {
           <div class="cust-order-title">
             <span>📄 ${esc(o.fileName)}</span>
             ${statusBadgeHtml(o)}
-            ${o.isPaid ? '<span class="badge badge-blue">💳 Đã thanh toán</span>' : ''}
+            ${o.isPaid ? (o.paymentMethod === 'cash' ? '<span class="badge badge-green">💵 Đã thanh toán (Tiền mặt)</span>' : '<span class="badge badge-blue">💳 Đã thanh toán (CK)</span>') : ''}
             ${o.resubmitCount > 0 && o.status === 'pending' ? `<span class="badge badge-blue">🔄 Đã gửi lại link</span>` : ''}
             ${isMine ? '<span class="tag-me">Của bạn</span>' : ''}
           </div>
@@ -1019,8 +1019,9 @@ function renderManagerOrders() {
           </div>
           <div class="muted-text">${formatTime(o.createdAt)}</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
-            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Mở Link Drive</a>
-            <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(o.driveLink)}')">📋 Copy</button>
+            <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">⬇️ Tải (Tên+MSSV)</button>
+            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Mở Drive</a>
+            <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy Họ tên - MSSV">🏷️ Copy Tên+MSSV</button>
           </div>
           ${isErr && o.errorReason ? `<div class="error-callout">⚠️ ${esc(o.errorReason)}</div>` : ''}
         </td>
@@ -1044,11 +1045,15 @@ function renderManagerOrders() {
               ${o.isPrinted ? '✓ Đã in xong' : '○ Tích đã in xong'}
             </button>
             ${isOwnerSession() ? `
-              <button type="button" class="paid-toggle-btn ${o.isPaid ? 'paid' : ''}" onclick="togglePaid('${esc(o.id)}', ${!o.isPaid})">
-                ${o.isPaid ? '💳 Đã thanh toán' : '○ Chưa thanh toán'}
-              </button>
+              <select class="status-mini-select" title="Trạng thái thanh toán của khách (tiền mặt vẫn tính hoa hồng 30%)" onchange="changeOrderPaymentMethod('${esc(o.id)}', this.value)">
+                <option value="" ${!o.isPaid ? 'selected' : ''}>○ Chưa thanh toán</option>
+                <option value="transfer" ${o.isPaid && o.paymentMethod !== 'cash' ? 'selected' : ''}>💳 Đã TT (Chuyển khoản)</option>
+                <option value="cash" ${o.isPaid && o.paymentMethod === 'cash' ? 'selected' : ''}>💵 Đã TT (Tiền mặt)</option>
+              </select>
             ` : `
-              <span class="badge ${o.isPaid ? 'badge-blue' : 'badge-gray'}">${o.isPaid ? '💳 Đã thanh toán' : '○ Chưa thanh toán'}</span>
+              <span class="badge ${o.isPaid ? (o.paymentMethod === 'cash' ? 'badge-green' : 'badge-blue') : 'badge-gray'}">
+                ${o.isPaid ? (o.paymentMethod === 'cash' ? '💵 Đã TT (Tiền mặt)' : '💳 Đã TT (CK)') : '○ Chưa thanh toán'}
+              </span>
             `}
             <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
               <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
@@ -1078,6 +1083,61 @@ function renderManagerOrders() {
   }).join('');
 }
 
+function copyOrderStudentTag(orderId) {
+  const o = state.mgrOrders.find(x => x.id === orderId);
+  if (!o) return;
+  copyText(`${o.studentName} - ${o.studentId}`);
+}
+
+async function downloadRenamedOrder(orderId, btnEl) {
+  const origText = btnEl ? btnEl.textContent : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ Đang tải...';
+  }
+  try {
+    const res = await fetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/download', {
+      headers: { 'Authorization': 'Bearer ' + state.token }
+    });
+    if (!res.ok) {
+      let msg = 'Không tải tự động được file này.';
+      try {
+        const j = await res.json();
+        if (j && j.error) msg = j.error;
+      } catch {}
+      throw new Error(msg);
+    }
+
+    const customHeader = res.headers.get('X-Download-Filename');
+    let filename = '';
+    if (customHeader) {
+      try { filename = decodeURIComponent(customHeader); } catch { filename = customHeader; }
+    }
+    if (!filename) {
+      const o = state.mgrOrders.find(x => x.id === orderId);
+      filename = o ? `${o.studentName} - ${o.studentId}.stl` : 'model.stl';
+    }
+
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    showToast('Đã tải xuống: ' + filename, 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = origText;
+    }
+  }
+}
+
 async function togglePrinted(orderId, newVal) {
   try {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
@@ -1093,13 +1153,22 @@ async function togglePrinted(orderId, newVal) {
 }
 
 async function togglePaid(orderId, newVal) {
+  return changeOrderPaymentMethod(orderId, newVal ? 'transfer' : '');
+}
+
+async function changeOrderPaymentMethod(orderId, paymentMethod) {
   try {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isPaid: newVal })
+      body: JSON.stringify({ paymentMethod })
     });
-    showToast(newVal ? 'Đã đánh dấu khách đã thanh toán!' : 'Đã chuyển về chưa thanh toán.', 'success');
+    const msg = paymentMethod === 'cash'
+      ? 'Đã xác nhận khách trả tiền mặt (vẫn chia hoa hồng QR cho quản lý)!'
+      : (paymentMethod === 'transfer'
+        ? 'Đã đánh dấu khách đã chuyển khoản!'
+        : 'Đã chuyển về chưa thanh toán.');
+    showToast(msg, 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
@@ -1861,7 +1930,9 @@ function renderCommissionPanel() {
           <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
             <span class="badge badge-green">✓ Đã hoàn thành</span>
             ${o.isPaid
-              ? '<span class="badge badge-blue">💳 Khách đã thanh toán</span>'
+              ? (o.paymentMethod === 'cash'
+                ? '<span class="badge badge-green">💵 Khách trả tiền mặt</span>'
+                : '<span class="badge badge-blue">💳 Khách đã chuyển khoản</span>')
               : '<span class="badge badge-amber">⏳ Chờ xác nhận tiền khách</span>'}
           </div>
         </td>
@@ -1987,6 +2058,10 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
     return;
   }
 
+  const cashCount = orderIds.filter(oid => {
+    const ord = state.mgrOrders.find(x => x.id === oid);
+    return ord && ord.paymentMethod === 'cash';
+  }).length;
   const addInfo = `HOA HONG ${rate} ${m.username}`.replace(/[^a-zA-Z0-9 _-]/g, '');
   const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(m.bankCode)}-${encodeURIComponent(m.bankAccountNo)}-compact2.png?amount=${rounded}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(m.bankAccountName || '')}`;
   const bankLabel = BANK_NAMES[m.bankCode] || m.bankCode;
@@ -1994,6 +2069,7 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
   box.innerHTML = `
     <img class="qr-img" src="${qrUrl}" alt="QR Trả Hoa Hồng VietQR" />
     <div class="muted-text">Quét để chuyển tổng hoa hồng ${rate}% (${orderIds.length} đơn) cho <strong>${esc(m.name)}</strong></div>
+    ${cashCount > 0 ? `<div class="info-callout" style="width:100%;text-align:left;">💵 Bao gồm <strong>${cashCount} đơn khách trả tiền mặt</strong> — vẫn tạo mã QR chuyển ${rate}% hoa hồng cho quản lý.</div>` : ''}
     <div class="qr-details">
       <div class="qr-detail-row"><span>Ngân hàng:</span><strong>${esc(bankLabel)}</strong></div>
       <div class="qr-detail-row"><span>Số tài khoản:</span><span><strong>${esc(m.bankAccountNo)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(m.bankAccountNo)}')">Copy</button></span></div>
