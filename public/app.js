@@ -392,7 +392,9 @@ function renderDriveLinkRows() {
 // =========================================================
 async function refreshPublicData(silent = false) {
   try {
-    const data = await apiFetch('/api/public/bootstrap');
+    const sid = state.savedStudent && state.savedStudent.studentId ? state.savedStudent.studentId.trim() : '';
+    const url = sid ? (`/api/public/bootstrap?studentId=${encodeURIComponent(sid)}`) : '/api/public/bootstrap';
+    const data = await apiFetch(url);
     state.settings = { ...state.settings, ...(data.settings || {}) };
     state.classes = data.classes || [];
     state.publicOrders = data.orders || [];
@@ -455,16 +457,31 @@ function applySavedStudentToForm() {
 
 function renderSavedStudentBanner() {
   const banner = document.getElementById('mySavedBanner');
+  const unlockBox = document.getElementById('myMssvUnlockBox');
   if (!state.savedStudent || !state.savedStudent.studentId) {
     banner.classList.add('hidden');
+    if (unlockBox) unlockBox.classList.remove('hidden');
     return;
   }
-  const myFiles = state.publicOrders.filter(o =>
-    o.studentId.toLowerCase() === state.savedStudent.studentId.toLowerCase()
-  );
+  if (unlockBox) unlockBox.classList.add('hidden');
+  const myFiles = state.publicOrders.filter(o => o.isMine);
   document.getElementById('mySavedInfo').textContent =
-    `${state.savedStudent.name || ''} (${state.savedStudent.studentId}) — ${myFiles.length} đơn đã gửi`;
+    `${state.savedStudent.name ? state.savedStudent.name + ' ' : ''}(${state.savedStudent.studentId}) — ${myFiles.length} đơn của bạn`;
   banner.classList.remove('hidden');
+}
+
+async function unlockCustomerByMssv() {
+  const input = document.getElementById('myMssvUnlockInput');
+  const sid = input ? input.value.trim() : '';
+  if (!sid) {
+    showToast('Vui lòng nhập MSSV của bạn!', 'error');
+    return;
+  }
+  saveStudentLocal('', sid, '');
+  if (input) input.value = '';
+  await refreshPublicData(false);
+  const mineCount = state.publicOrders.filter(o => o.isMine).length;
+  showToast(mineCount > 0 ? `Đã mở khóa ${mineCount} đơn của MSSV ${sid}` : `Không tìm thấy đơn nào khớp MSSV ${sid}`, mineCount > 0 ? 'success' : 'info');
 }
 
 function filterCustomerBySaved() {
@@ -475,12 +492,11 @@ function filterCustomerBySaved() {
   renderCustomerOrders();
 }
 
-function clearSavedStudent() {
+async function clearSavedStudent() {
   localStorage.removeItem('p3d_student');
   state.savedStudent = null;
   document.getElementById('custSearchInput').value = '';
-  renderSavedStudentBanner();
-  renderCustomerOrders();
+  await refreshPublicData(false);
 }
 
 async function handleOrderSubmit(e) {
@@ -587,13 +603,11 @@ function renderCustomerOrders(animate = true) {
     return;
   }
 
-  const savedSid = state.savedStudent && state.savedStudent.studentId ? state.savedStudent.studentId.toLowerCase() : '';
-
   listEl.innerHTML = filtered.map(o => {
-    const isMine = savedSid && o.studentId.toLowerCase() === savedSid;
+    const isMine = Boolean(o.isMine);
     const isErr = o.status === 'error';
-    const priceStr = formatMoney(o.quotePrice);
-    const hasPrice = o.quotePrice !== null && o.quotePrice !== undefined && Number(o.quotePrice) > 0;
+    const priceStr = isMine ? formatMoney(o.quotePrice) : null;
+    const hasPrice = isMine && o.quotePrice !== null && o.quotePrice !== undefined && Number(o.quotePrice) > 0;
 
     return `
       <div class="cust-order-card ${isMine ? 'is-mine' : ''} ${o.isPrinted ? 'is-done' : ''} ${isErr ? 'is-error' : ''}">
@@ -611,23 +625,28 @@ function renderCustomerOrders(animate = true) {
           <div class="cust-order-sub">
             Chất liệu: ${esc(o.material || 'PLA')} ${o.color ? '• Màu: ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • 🔗 Link Drive • ${formatTime(o.createdAt)}
           </div>
-          ${o.customerNote ? `<div class="cust-order-sub">📝 Ghi chú: ${esc(o.customerNote)}</div>` : ''}
-          ${isErr ? `
+          ${isMine && o.customerNote ? `<div class="cust-order-sub">📝 Ghi chú: ${esc(o.customerNote)}</div>` : ''}
+          ${isErr && isMine ? `
             <div class="error-callout">
               <div><strong>⚠️ Lý do lỗi:</strong> ${esc(o.errorReason || 'File cần chỉnh sửa lại')}</div>
               <div style="margin-top:8px;">
                 <button type="button" class="btn btn-danger btn-xs" onclick="openResubmitModal('${esc(o.id)}')">🔄 Gửi lại Link Drive mới</button>
               </div>
             </div>
-          ` : ''}
+          ` : (isErr ? `<div class="muted-text" style="color:var(--danger);margin-top:4px;">⚠️ File cần kiểm tra lại (nhập MSSV của bạn ở trên để xem chi tiết &amp; gửi lại link)</div>` : '')}
         </div>
         <div class="cust-order-quote">
-          ${priceStr
-            ? `<div class="price-tag">${priceStr}</div>`
-            : `<div class="price-pending">Chờ báo giá</div>`
-          }
-          ${(o.weightGrams || o.printHours) ? `<div class="muted-text">${o.weightGrams ? o.weightGrams + 'g' : ''}${o.weightGrams && o.printHours ? ' • ' : ''}${o.printHours ? o.printHours + 'h in' : ''}</div>` : ''}
-          ${o.quoteNote ? `<div class="muted-text" style="max-width:220px;">💬 ${esc(o.quoteNote)}</div>` : ''}
+          ${isMine ? (
+            priceStr
+              ? `<div class="price-tag">${priceStr}</div>`
+              : `<div class="price-pending">Chờ báo giá</div>`
+          ) : (
+            o.hasQuote
+              ? `<div class="price-locked">🔒 Đã báo giá</div>`
+              : `<div class="price-pending">Chờ báo giá</div>`
+          )}
+          ${isMine && (o.weightGrams || o.printHours) ? `<div class="muted-text">${o.weightGrams ? o.weightGrams + 'g' : ''}${o.weightGrams && o.printHours ? ' • ' : ''}${o.printHours ? o.printHours + 'h in' : ''}</div>` : ''}
+          ${isMine && o.quoteNote ? `<div class="muted-text" style="max-width:220px;">💬 ${esc(o.quoteNote)}</div>` : ''}
           ${hasPrice && !o.isPaid ? `
             <button type="button" class="btn btn-primary btn-xs" style="margin-top:4px;" onclick="openQrPayModal('${esc(o.id)}')">💳 Thanh Toán QR</button>
           ` : ''}

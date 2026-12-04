@@ -153,6 +153,17 @@
           <button class="btn btn-outline btn-sm" onclick="refreshPublicData()">Làm mới</button>
         </div>
 
+        <div id="myMssvUnlockBox" class="my-saved-banner">
+          <div>
+            <strong>🔒 Báo giá được bảo mật riêng:</strong>
+            <span class="muted-text">Nhập đúng MSSV của bạn để xem số tiền &amp; quét QR thanh toán đơn của mình.</span>
+          </div>
+          <div class="banner-actions">
+            <input type="text" id="myMssvUnlockInput" class="mono-input" placeholder="Nhập MSSV..." style="width:155px;padding:6px 10px;" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockCustomerByMssv();}" />
+            <button type="button" class="btn btn-sm btn-primary" onclick="unlockCustomerByMssv()">Xem giá của tôi</button>
+          </div>
+        </div>
+
         <div id="mySavedBanner" class="my-saved-banner hidden">
           <div>
             <span class="tag-me">Đơn của bạn</span>
@@ -160,7 +171,7 @@
           </div>
           <div class="banner-actions">
             <button class="btn btn-sm btn-primary" onclick="filterCustomerBySaved()">Lọc đơn của tôi</button>
-            <button class="btn btn-sm btn-ghost" onclick="clearSavedStudent()">Đổi MSSV</button>
+            <button class="btn btn-sm btn-ghost" onclick="clearSavedStudent()">Đổi / Ẩn giá</button>
           </div>
         </div>
 

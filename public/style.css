@@ -613,6 +613,15 @@ input:focus, select:focus, textarea:focus {
   font-size: 13px;
   color: var(--ink-muted);
 }
+.price-locked {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  padding: 3px 8px;
+  border-radius: 5px;
+}
 
 .error-callout {
   background: var(--surface);
