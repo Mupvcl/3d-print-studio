@@ -1712,10 +1712,12 @@ function renderCommissionPanel() {
   document.getElementById('commMgrPctLabel').textContent = defaultRate + '%';
   document.getElementById('commShopPctLabel').textContent = (100 - defaultRate) + '%';
 
-  // Eligible orders: printed AND paid AND quotePrice > 0
-  const eligibleAll = state.mgrOrders.filter(o =>
-    o.isPrinted && o.isPaid && Number(o.quotePrice || 0) > 0 && matchesMonthFilter(o.createdAt, monthMode)
+  // Completed orders with quotePrice > 0 (so co-managers can see both paid & awaiting-payment orders)
+  const completedWithPrice = state.mgrOrders.filter(o =>
+    o.isPrinted && Number(o.quotePrice || 0) > 0 && matchesMonthFilter(o.createdAt, monthMode)
   );
+  // Eligible for commission payout: printed AND customer paid
+  const eligibleAll = completedWithPrice.filter(o => o.isPaid);
 
   let sumRev = 0;
   let sumMgrComm = 0;
@@ -1798,28 +1800,29 @@ function renderCommissionPanel() {
           </div>
         </div>
         <div class="comm-actions">
-          ${ownerView && b.commUnpaid > 0 ? `
+          ${b.commUnpaid > 0 && (ownerView || isSelf) ? `
             <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(m.id)}', '${esc(b.unpaidIds.join(','))}', ${b.commUnpaid})">
-              💳 Hiện QR Trả ${b.commUnpaid.toLocaleString('vi-VN')}đ
+              ${ownerView ? `💳 Hiện QR Trả ${b.commUnpaid.toLocaleString('vi-VN')}đ` : `💳 Xem QR Nhận ${b.commUnpaid.toLocaleString('vi-VN')}đ`}
             </button>
-          ` : (b.commUnpaid > 0 ? `<span class="badge badge-amber">⏳ Chờ Chủ xưởng quyết toán</span>` : `<span class="badge badge-green">✓ Không còn nợ hoa hồng</span>`)}
+          ` : (b.commUnpaid > 0 ? `<span class="badge badge-amber">⏳ Chờ Chủ xưởng chuyển ${b.commUnpaid.toLocaleString('vi-VN')}đ</span>` : `<span class="badge badge-green">✓ Không còn nợ hoa hồng</span>`)}
         </div>
       </div>
     `;
   }).join('');
 
   // Render breakdown table
-  const filteredRows = eligibleAll.filter(o => {
+  const filteredRows = completedWithPrice.filter(o => {
     if (mgrFilter === 'unassigned' && o.assignedToId) return false;
     else if (mgrFilter !== 'all' && mgrFilter !== 'unassigned' && o.assignedToId !== mgrFilter) return false;
-    if (paidFilter === 'unpaid' && o.commissionPaid) return false;
-    if (paidFilter === 'paid' && !o.commissionPaid) return false;
+    if (paidFilter === 'unpaid' && (!o.isPaid || o.commissionPaid)) return false;
+    if (paidFilter === 'paid' && (!o.isPaid || !o.commissionPaid)) return false;
+    if (paidFilter === 'waiting_customer' && o.isPaid) return false;
     return true;
   });
 
   const tbody = document.getElementById('commOrdersTbody');
   if (filteredRows.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Chưa có đơn nào đủ điều kiện (cần tích cả Đã in xong &amp; Đã thanh toán).</div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">Chưa có đơn nào đã hoàn thành in và có báo giá trong mục này.</div></td></tr>';
     return;
   }
 
@@ -1828,11 +1831,20 @@ function renderCommissionPanel() {
     const rate = getOrderCommissionRate(o);
     const comm = Math.round(price * rate / 100);
     const shop = price - comm;
+    const isSelfOrder = state.session && o.assignedToId === state.session.managerId;
+    const canViewOrderQr = o.isPaid && !o.commissionPaid && o.assignedToId && (ownerView || isSelfOrder);
+
     return `
       <tr class="${o.commissionPaid ? 'row-done' : ''}">
         <td>
           <div><strong>${esc(o.fileName)}</strong></div>
           <div class="muted-text">${esc(o.studentName)} (${esc(o.studentId)}) • ${esc(o.className)}</div>
+          <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
+            <span class="badge badge-green">✓ Đã hoàn thành</span>
+            ${o.isPaid
+              ? '<span class="badge badge-blue">💳 Khách đã thanh toán</span>'
+              : '<span class="badge badge-amber">⏳ Chờ xác nhận tiền khách</span>'}
+          </div>
         </td>
         <td>
           ${o.assignedToName ? `<strong>${esc(o.assignedToName)}</strong> <span class="badge badge-amber">${rate}%</span>` : '<span class="badge badge-red">Chưa gán người</span>'}
@@ -1841,13 +1853,22 @@ function renderCommissionPanel() {
         <td class="mono-text">${shop.toLocaleString('vi-VN')} đ</td>
         <td class="mono-text" style="color:var(--accent-hover);"><strong>${comm.toLocaleString('vi-VN')} đ</strong></td>
         <td>
-          ${ownerView ? `
-            <button type="button" class="done-toggle-btn ${o.commissionPaid ? 'checked' : ''}" onclick="toggleOrderCommissionPaid('${esc(o.id)}', ${!o.commissionPaid})">
-              ${o.commissionPaid ? '✓ Đã trả ' + rate + '%' : '○ Đánh dấu đã trả'}
-            </button>
-          ` : `
-            <span class="badge ${o.commissionPaid ? 'badge-green' : 'badge-amber'}">${o.commissionPaid ? '✓ Đã trả ' + rate + '%' : '○ Chờ quyết toán'}</span>
-          `}
+          <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
+            ${!o.isPaid ? '<span class="badge badge-gray">Chờ khách TT</span>' : (
+              ownerView ? `
+                <button type="button" class="done-toggle-btn ${o.commissionPaid ? 'checked' : ''}" onclick="toggleOrderCommissionPaid('${esc(o.id)}', ${!o.commissionPaid})">
+                  ${o.commissionPaid ? '✓ Đã trả ' + rate + '%' : '○ Đánh dấu đã trả'}
+                </button>
+              ` : `
+                <span class="badge ${o.commissionPaid ? 'badge-green' : 'badge-amber'}">${o.commissionPaid ? '✓ Đã nhận ' + rate + '%' : '○ Chờ chủ xưởng chuyển'}</span>
+              `
+            )}
+            ${canViewOrderQr ? `
+              <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(o.assignedToId)}', '${esc(o.id)}', ${comm})">
+                💳 QR ${comm.toLocaleString('vi-VN')}đ
+              </button>
+            ` : ''}
+          </div>
         </td>
       </tr>
     `;
@@ -1930,36 +1951,46 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
   const box = document.getElementById('commPayoutContent');
   const orderIds = idsCsv ? idsCsv.split(',').filter(Boolean) : [];
   const rounded = Math.round(Number(amount || 0));
+  const rate = (m.commissionRate !== null && m.commissionRate !== undefined) ? Number(m.commissionRate) : Number(state.settings.commissionRate ?? 30);
+  const ownerView = isOwnerSession();
 
   if (!m.bankCode || !m.bankAccountNo) {
     box.innerHTML = `
       <div class="info-callout" style="text-align:left;">
         <strong>${esc(m.name)}</strong> chưa nhập số tài khoản ngân hàng.<br/>
-        Tổng hoa hồng cần trả: <strong>${rounded.toLocaleString('vi-VN')} đ</strong> (${orderIds.length} đơn).<br/><br/>
-        <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('commPayoutModal'); openManagerBankModal('${esc(m.id)}')">Nhập STK cho ${esc(m.name)} ngay</button>
+        Tổng hoa hồng (${rate}%) cần trả: <strong>${rounded.toLocaleString('vi-VN')} đ</strong> (${orderIds.length} đơn).<br/><br/>
+        ${(ownerView || (state.session && m.id === state.session.managerId)) ? `
+          <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('commPayoutModal'); openManagerBankModal('${esc(m.id)}')">Nhập STK cho ${esc(m.name)} ngay</button>
+        ` : ''}
       </div>
     `;
     openModal('commPayoutModal');
     return;
   }
 
-  const addInfo = `HOA HONG 30 ${m.username}`.replace(/[^a-zA-Z0-9 _-]/g, '');
+  const addInfo = `HOA HONG ${rate} ${m.username}`.replace(/[^a-zA-Z0-9 _-]/g, '');
   const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(m.bankCode)}-${encodeURIComponent(m.bankAccountNo)}-compact2.png?amount=${rounded}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(m.bankAccountName || '')}`;
   const bankLabel = BANK_NAMES[m.bankCode] || m.bankCode;
 
   box.innerHTML = `
     <img class="qr-img" src="${qrUrl}" alt="QR Trả Hoa Hồng VietQR" />
-    <div class="muted-text">Quét để chuyển tổng hoa hồng (${orderIds.length} đơn) cho <strong>${esc(m.name)}</strong></div>
+    <div class="muted-text">Quét để chuyển tổng hoa hồng ${rate}% (${orderIds.length} đơn) cho <strong>${esc(m.name)}</strong></div>
     <div class="qr-details">
       <div class="qr-detail-row"><span>Ngân hàng:</span><strong>${esc(bankLabel)}</strong></div>
       <div class="qr-detail-row"><span>Số tài khoản:</span><span><strong>${esc(m.bankAccountNo)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(m.bankAccountNo)}')">Copy</button></span></div>
       ${m.bankAccountName ? `<div class="qr-detail-row"><span>Chủ tài khoản:</span><strong>${esc(m.bankAccountName)}</strong></div>` : ''}
-      <div class="qr-detail-row"><span>Số tiền 30%:</span><strong style="color:var(--danger);font-size:15px;">${rounded.toLocaleString('vi-VN')} đ</strong></div>
+      <div class="qr-detail-row"><span>Số tiền (${rate}%):</span><strong style="color:var(--danger);font-size:15px;">${rounded.toLocaleString('vi-VN')} đ</strong></div>
       <div class="qr-detail-row"><span>Nội dung CK:</span><code>${esc(addInfo)}</code></div>
     </div>
-    <button type="button" class="btn btn-success btn-lg" style="width:100%;" onclick="settleCommissionOrders('${esc(m.id)}', '${esc(idsCsv)}')">
-      ✓ Xác Nhận Đã Chuyển Khoản (Quyết Toán ${orderIds.length} Đơn)
-    </button>
+    ${ownerView ? `
+      <button type="button" class="btn btn-success btn-lg" style="width:100%;" onclick="settleCommissionOrders('${esc(m.id)}', '${esc(idsCsv)}')">
+        ✓ Xác Nhận Đã Chuyển Khoản (Quyết Toán ${orderIds.length} Đơn)
+      </button>
+    ` : `
+      <div class="info-callout" style="width:100%;text-align:left;">
+        Đưa mã QR này cho <strong>Chủ xưởng</strong> quét để chuyển khoản đúng ${rounded.toLocaleString('vi-VN')} đ hoa hồng cho bạn.
+      </div>
+    `}
   `;
   openModal('commPayoutModal');
 }
