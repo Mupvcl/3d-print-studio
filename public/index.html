@@ -69,12 +69,18 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="inpClassName">Lớp <span class="req">*</span></label>
-            <input type="text" id="inpClassName" list="classDatalist" required placeholder="VD: K18-CNTT" autocomplete="off" />
-            <datalist id="classDatalist"></datalist>
-            <div class="quick-classes" id="quickClassChips"></div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="inpClassName">Lớp <span class="req">*</span></label>
+              <input type="text" id="inpClassName" list="classDatalist" required placeholder="VD: K18-CNTT" autocomplete="off" />
+              <datalist id="classDatalist"></datalist>
+            </div>
+            <div class="form-group">
+              <label for="inpCustomerEmail">Email nhận báo lỗi <span class="req">*</span></label>
+              <input type="email" id="inpCustomerEmail" required placeholder="anv@fpt.edu.vn" />
+            </div>
           </div>
+          <div class="quick-classes" id="quickClassChips" style="margin-top:-6px;"></div>
 
           <div class="form-group">
             <div class="links-header">
@@ -669,10 +675,18 @@
           <textarea id="errorReasonInput" rows="3" required placeholder="Nhập rõ lỗi để khách biết cách sửa và up lại link..."></textarea>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-ghost" onclick="closeModal('errorModal')">Hủy</button>
-          <button type="submit" class="btn btn-danger">Gửi Báo Lỗi</button>
+          <button type="button" class="btn btn-ghost" onclick="closeModal('errorModal')">Đóng</button>
+          <button type="submit" class="btn btn-danger">Lưu Báo Lỗi</button>
         </div>
       </form>
+      <div id="errorMailSection" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+        <div class="info-callout" id="errorMailPreview" style="margin-bottom:10px;"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <a id="btnOpenGmailError" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer">✉️ Mở Gmail Gửi Ngay</a>
+          <a id="btnOpenMailtoError" class="btn btn-outline btn-sm" href="#">📧 Mở App Mail</a>
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyErrorMailBody()">📋 Copy Nội Dung</button>
+        </div>
+      </div>
     </div>
   </div>
 

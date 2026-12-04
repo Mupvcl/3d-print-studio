@@ -58,8 +58,9 @@ function loadSavedStudent() {
   }
 }
 
-function saveStudentLocal(name, studentId, className) {
-  const obj = { name, studentId, className };
+function saveStudentLocal(name, studentId, className, email) {
+  const prevEmail = state.savedStudent && state.savedStudent.email ? state.savedStudent.email : '';
+  const obj = { name, studentId, className, email: email !== undefined ? email : prevEmail };
   state.savedStudent = obj;
   localStorage.setItem('p3d_student', JSON.stringify(obj));
 }
@@ -447,6 +448,8 @@ function applySavedStudentToForm() {
   if (state.savedStudent.name) document.getElementById('inpStudentName').value = state.savedStudent.name;
   if (state.savedStudent.studentId) document.getElementById('inpStudentId').value = state.savedStudent.studentId;
   if (state.savedStudent.className) document.getElementById('inpClassName').value = state.savedStudent.className;
+  const emailEl = document.getElementById('inpCustomerEmail');
+  if (emailEl && state.savedStudent.email) emailEl.value = state.savedStudent.email;
 }
 
 function renderSavedStudentBanner() {
@@ -498,13 +501,15 @@ async function handleOrderSubmit(e) {
   const studentName = document.getElementById('inpStudentName').value.trim();
   const studentId = document.getElementById('inpStudentId').value.trim();
   const className = document.getElementById('inpClassName').value.trim();
+  const emailInput = document.getElementById('inpCustomerEmail');
+  const customerEmail = emailInput ? emailInput.value.trim().toLowerCase() : '';
   const material = document.getElementById('inpMaterial').value;
   const color = document.getElementById('inpColor').value.trim();
   const quantity = Number(document.getElementById('inpQuantity').value) || 1;
   const customerNote = document.getElementById('inpCustomerNote').value.trim();
 
-  if (!studentName || !studentId || !className) {
-    showToast('Vui lòng nhập đầy đủ Tên, MSSV và Lớp!', 'error');
+  if (!studentName || !studentId || !className || !customerEmail) {
+    showToast('Vui lòng nhập đầy đủ Tên, MSSV, Lớp và Email!', 'error');
     return;
   }
 
@@ -525,10 +530,10 @@ async function handleOrderSubmit(e) {
     const data = await apiFetch('/api/public/orders', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ studentName, studentId, className, material, color, quantity, customerNote, items })
+      body: JSON.stringify({ studentName, studentId, customerEmail, className, material, color, quantity, customerNote, items })
     });
 
-    saveStudentLocal(studentName, studentId, className);
+    saveStudentLocal(studentName, studentId, className, customerEmail);
     state.driveRows = [{ fileName: '', driveLink: '' }];
     renderDriveLinkRows();
     document.getElementById('inpCustomerNote').value = '';
@@ -544,7 +549,7 @@ async function handleOrderSubmit(e) {
     showToast(err.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<span>🚀 Gửi Đơn In Lên Hệ Thống</span>';
+    btn.innerHTML = '<span>Gửi Đơn In</span>';
   }
 }
 
@@ -1000,6 +1005,7 @@ function renderManagerOrders() {
         <td>
           <div><strong>${esc(o.studentName)}</strong></div>
           <div class="muted-text">MSSV: <code>${esc(o.studentId)}</code></div>
+          ${o.customerEmail ? `<div class="muted-text mono-text" style="font-size:11.5px;">✉️ ${esc(o.customerEmail)}</div>` : ''}
           <div style="margin-top:4px;">
             <select class="status-mini-select" title="Chuyển lớp" onchange="changeOrderClass('${esc(o.id)}', this.value)">
               ${classOptions(o.classId)}
@@ -1069,6 +1075,7 @@ function renderManagerOrders() {
         <td>
           <div style="display:flex;flex-direction:column;gap:5px;">
             <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">⚠️ Báo lỗi</button>
+            ${isErr ? `<button type="button" class="btn btn-primary btn-xs" onclick="openErrorModal('${esc(o.id)}')">✉️ Mail lỗi</button>` : ''}
             <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">🗑️ Xóa</button>
           </div>
         </td>
@@ -1306,13 +1313,63 @@ async function handleSaveQuote(e) {
 // =========================================================
 // REPORT FILE ERROR MODAL (MANAGER)
 // =========================================================
+let lastErrorMailText = '';
+
+function buildErrorMailContent(order, reason) {
+  const studio = state.settings.companyName || 'Xưởng in 3D FPOLY';
+  const to = (order && order.customerEmail) ? order.customerEmail.trim() : '';
+  const subject = `[${studio}] File in 3D "${order.fileName}" bị lỗi - Lớp ${order.className}`;
+  const bodyLines = [
+    `Chào ${order.studentName} (${order.studentId}),`,
+    ``,
+    `File "${order.fileName}" (Lớp ${order.className}) bạn gửi tới ${studio} hiện gặp lỗi kỹ thuật nên chưa thể in:`,
+    `- Lý do lỗi: ${reason}`,
+    ``,
+    `Bạn vui lòng chỉnh sửa lại file (hoặc bật quyền xem công khai Google Drive), sau đó truy cập ${window.location.origin}, nhập MSSV "${order.studentId}" ở ô Xem giá và bấm "Gửi lại link mới" trên đơn của bạn.`,
+    ``,
+    `Trân trọng,`,
+    studio
+  ];
+  const body = bodyLines.join('\n');
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return { to, subject, body, gmailUrl, mailtoUrl };
+}
+
+function showErrorMailBox(order, reason) {
+  const sec = document.getElementById('errorMailSection');
+  if (!sec || !order) return;
+  const info = buildErrorMailContent(order, reason);
+  lastErrorMailText = `Người nhận: ${info.to || '(Chưa có email)'}\nTiêu đề: ${info.subject}\n\n${info.body}`;
+
+  const preview = document.getElementById('errorMailPreview');
+  preview.innerHTML = info.to
+    ? `<strong>✉️ Sẵn sàng gửi mail báo lỗi tới:</strong> <code>${esc(info.to)}</code><br/><span class="muted-text">Bấm nút bên dưới để mở Gmail đã điền sẵn lý do lỗi &amp; link gửi lại file.</span>`
+    : `<strong>⚠️ Đơn này chưa có Email khách</strong> (đơn tạo trước khi bật ô Email). Bạn vẫn có thể bấm nút bên dưới để mở Gmail rồi tự điền địa chỉ nhận.`;
+
+  document.getElementById('btnOpenGmailError').href = info.gmailUrl;
+  document.getElementById('btnOpenMailtoError').href = info.mailtoUrl;
+  sec.classList.remove('hidden');
+}
+
+function copyErrorMailBody() {
+  if (!lastErrorMailText) return;
+  copyText(lastErrorMailText);
+}
+
 function openErrorModal(orderId) {
   const o = state.mgrOrders.find(x => x.id === orderId);
   if (!o) return;
   document.getElementById('errorOrderId').value = o.id;
   document.getElementById('errorOrderSummary').innerHTML =
-    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)}`;
+    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)}${o.customerEmail ? ` • ✉️ ${esc(o.customerEmail)}` : ''}`;
   document.getElementById('errorReasonInput').value = o.errorReason || '';
+  const sec = document.getElementById('errorMailSection');
+  if (o.status === 'error' && o.errorReason) {
+    showErrorMailBox(o, o.errorReason);
+  } else if (sec) {
+    sec.classList.add('hidden');
+  }
   openModal('errorModal');
 }
 
@@ -1332,9 +1389,12 @@ async function handleSaveErrorReport(e) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'error', errorReason })
     });
-    closeModal('errorModal');
-    showToast('Đã báo lỗi file cho khách biết!', 'success');
+    showToast('Đã lưu báo lỗi! Bấm "Mở Gmail Gửi Ngay" bên dưới để gửi cho khách.', 'success');
     await loadManagerDashboard();
+    const updatedOrder = state.mgrOrders.find(x => x.id === id);
+    if (updatedOrder) {
+      showErrorMailBox(updatedOrder, errorReason);
+    }
   } catch (err) {
     showToast(err.message, 'error');
   }
