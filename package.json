@@ -1,0 +1,15 @@
+{
+  "name": "3d-print-studio",
+  "version": "2.0.0",
+  "description": "Web quan ly cong ty in 3D qua Link Google Drive (Vercel + Supabase mien phi 24/24)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
