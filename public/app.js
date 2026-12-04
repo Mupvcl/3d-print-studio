@@ -7,7 +7,7 @@ const state = {
   token: localStorage.getItem('p3d_token') || '',
   session: null,
   settings: {
-    companyName: '3D Print Studio',
+    companyName: 'Xưởng in 3D FPOLY',
     announcement: '',
     defaultMaterials: 'PLA,PETG,ABS,Resin,TPU',
     bankCode: '',
@@ -415,8 +415,8 @@ async function refreshPublicData(silent = false) {
 }
 
 function applySettingsUI() {
-  document.getElementById('brandCompanyName').textContent = state.settings.companyName || '3D Print Studio';
-  document.title = (state.settings.companyName || '3D Print Studio') + ' — Gửi Link File & Quản Lý In 3D';
+  document.getElementById('brandCompanyName').textContent = state.settings.companyName || 'Xưởng in 3D FPOLY';
+  document.title = (state.settings.companyName || 'Xưởng in 3D FPOLY') + ' — Gửi Link File & Quản Lý In 3D';
   if (state.settings.announcement) {
     document.getElementById('heroAnnouncement').textContent = state.settings.announcement;
   }
