@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="#F37021" stroke="#18130F" stroke-width="4.5"/>
+  <!-- Isometric 3D Cube -->
+  <polygon points="32,12 50,22 32,32 14,22" fill="#FFFFFF"/>
+  <polygon points="14,22 32,32 32,52 14,42" fill="#FFE2CE"/>
+  <polygon points="32,32 50,22 50,42 32,52" fill="#D9570C"/>
+  <path d="M32 12 L50 22 L50 42 L32 52 L14 42 L14 22 Z" fill="none" stroke="#18130F" stroke-width="3.8" stroke-linejoin="round"/>
+  <path d="M14 22 L32 32 L50 22 M32 32 L32 52" fill="none" stroke="#18130F" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
