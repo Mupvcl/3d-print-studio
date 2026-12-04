@@ -1,30 +1,34 @@
-# DESIGN.md — 3D Print Studio (Impeccable Design Contract)
+# DESIGN.md — Xưởng in 3D FPOLY (Impeccable Design System)
 
-## 1. Purpose & Aesthetic Direction
-- **Product:** 3D Print Studio — Nền tảng nhận đơn in 3D qua Google Drive, báo giá theo gram/giờ, thanh toán VietQR và theo dõi tiến độ theo lớp.
-- **Direction:** **Precision Manufacturing Editorial** (lấy cảm hứng từ xưởng chế tạo 3D hiện đại & bố cục Swiss Architectural, loại bỏ hoàn toàn "AI slop" như nền tím-xanh gradient, font mặc định, viền đổ bóng nặng và card lồng card).
+## Purpose & Aesthetic Direction
+- **Product:** Xưởng in 3D FPOLY — Hệ thống tiếp nhận đơn in 3D qua Google Drive, báo giá theo gram/giờ, thanh toán VietQR hoặc tiền mặt và chia hoa hồng 30% theo lớp.
+- **Direction:** **Instruction Manual / Drafting Blueprint (Cam – Trắng)** — lấy cảm hứng từ sách hướng dẫn lắp ráp kỹ thuật: nền giấy kem-cam siêu nhẹ kẻ ô kỹ thuật mảnh `24px`, các khung làm việc trắng sạch đóng khung đường viền nét mảnh `1.5px` sắc nét, nút bấm vuông vắn dứt khoát và không dùng bóng mờ hay nền gradient kiểu AI đại trà.
 
-## 2. Color System (OKLCH)
-- `--paper`: `oklch(98.2% 0.004 80)` — Nền giấy ấm, giảm chói mắt
-- `--surface`: `oklch(100% 0 0)` — Mặt phẳng làm việc chính
-- `--surface-subtle`: `oklch(96.5% 0.005 80)` — Nền vùng nhập phụ (flat, không đổ bóng)
-- `--ink`: `oklch(18% 0.012 250)` — Chữ chính độ tương phản cao
-- `--ink-muted`: `oklch(45% 0.012 250)` — Chữ phụ đạt chuẩn WCAG AA
-- `--border`: `oklch(89% 0.008 80)` — Đường kẻ mảnh 1px
-- `--accent`: `oklch(62% 0.19 36)` — Cam chế tạo (Precision Filament Terracotta) cho điểm nhấn & trạng thái focus
+## Colors
+- `--paper`: `#ffffff` — Nền trắng sạch chủ đạo (tông cam – trắng)
+- `--surface`: `#ffffff` — Mặt phẳng trắng cho form, bảng đơn và hộp thoại
+- `--surface-subtle`: `oklch(95.5% 0.036 44)` — Nền phụ cam nhạt cho thanh lọc, tiêu đề bảng và ghi chú
+- `--ink`: `oklch(18% 0.018 42)` — Chữ chính độ tương phản cao
+- `--ink-secondary`: `oklch(34% 0.02 42)` — Chữ nhãn form và mô tả phụ
+- `--ink-muted`: `oklch(44% 0.02 45)` — Chữ metadata (đảm bảo ≥ 4.5:1 trên nền sáng)
+- `--line`: `oklch(22% 0.02 42)` — Đường viền chính `1.5px` sắc nét kiểu bản vẽ kỹ thuật
+- `--border`: `oklch(82% 0.025 50)` — Đường chia ô bên trong bảng và danh sách
+- `--accent`: `oklch(49.5% 0.195 36)` — Cam FPOLY đậm chuẩn tương phản ≥ 4.5:1 với chữ trắng
+- `--accent-bright`: `oklch(64% 0.21 38)` — Cam tươi cho thanh tiến độ và viền focus
+- `--accent-soft`: `oklch(94.5% 0.055 46)` — Nền nhấn cam nhạt cho trạng thái đang chọn
 - Semantic:
-  - `--ok`: `oklch(50% 0.15 150)` (Đã in xong)
-  - `--info`: `oklch(50% 0.16 250)` (Đang in / Thanh toán)
-  - `--warn`: `oklch(62% 0.16 70)` (Chờ xử lý)
-  - `--danger`: `oklch(52% 0.2 25)` (File lỗi)
+  - `--ok`: `oklch(44% 0.14 152)` (Đã in xong / Đã xác nhận)
+  - `--info`: `oklch(45% 0.15 248)` (Đang in / Chuyển khoản)
+  - `--warn`: `oklch(48% 0.14 68)` (Chờ xử lý)
+  - `--danger`: `oklch(49% 0.19 25)` (File lỗi)
 
-## 3. Typography Scale
-- **Display / Headings:** `'Space Grotesk', sans-serif` (cứng cáp, kỹ thuật, hỗ trợ tiếng Việt)
-- **Body / UI:** `'Be Vietnam Pro', sans-serif` (tối ưu dấu tiếng Việt, thoáng rõ ở 13–15px)
-- **Technical Data (MSSV, giá tiền, gram, giờ in):** `'JetBrains Mono', monospace` với `font-variant-numeric: tabular-nums`
+## Typography
+- **Display / Headings:** `'Archivo', 'Be Vietnam Pro', sans-serif` — Rõ nét kỹ thuật, hỗ trợ tiếng Việt
+- **Body / UI:** `'Be Vietnam Pro', sans-serif` — Tối ưu dấu tiếng Việt ở 13–15px
+- **Tabular & Codes (MSSV, giá tiền, gram, giờ in):** `'JetBrains Mono', monospace` (`font-variant-numeric: tabular-nums`)
 
-## 4. Layout & Anti-Slop Rules
-- **Asymmetric Workspace Split:** Cột gửi đơn 420px (sticky trên desktop) + dòng theo dõi đơn hàng trực tiếp, không dùng hero box gradient tím-xanh đối xứng nhàm chán.
-- **No Nested Card-in-Card:** Thẻ đơn hàng là danh sách phân tách bằng đường kẻ mảnh `1px` (`ledger rows`), không nhồi khung lồng khung.
-- **Visible Keyboard Focus:** `2px solid var(--accent)` với `outline-offset: 2px`.
-- **GSAP ScrollTrigger:** Chỉ dùng để hỗ trợ nhịp điệu cuộn (progress bar mảnh, reveal nhẹ nhàng, tôn trọng `prefers-reduced-motion`).
+## Components
+- **Framed Blueprint Cards:** Khung nền trắng `#ffffff`, viền `1.5px solid var(--line)`, bo góc `8px`, không đổ bóng mờ.
+- **Tactile Outline & Primary Buttons:** Viền `1.5px solid var(--line)`, bo góc `6px`; nút chính nền cam `--accent` chữ trắng, nút phụ nền trắng viền đậm.
+- **Segmented Metric Strip & Ledger Rows:** Dải thống kê chia ô bằng đường kẻ mảnh `1px`, thẻ đơn hàng dùng viền kín thay cho thanh viền một bên.
+- **Visible Focus & Browser Surfaces:** `outline: 2px solid var(--accent-bright)`, `::selection` nền cam chữ trắng, `caret-color: var(--accent-bright)`.
