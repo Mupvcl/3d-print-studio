@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Print Studio — Gửi Link File &amp; Quản Lý In 3D</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" onclick="switchMainView('customer')">
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name" id="brandCompanyName">3D Print Studio</div>
+          <div class="brand-sub">Hệ thống nhận link file &amp; báo giá in 3D</div>
+        </div>
+      </div>
+
+      <nav class="main-nav">
+        <button class="nav-btn active" id="navCustomerBtn" onclick="switchMainView('customer')">
+          <span>🔗 Gửi Link File &amp; Tra Cứu</span>
+        </button>
+        <button class="nav-btn" id="navManagerBtn" onclick="switchMainView('manager')">
+          <span>🛠️ Khu Vực Quản Lý</span>
+          <span class="nav-badge hidden" id="navPendingBadge">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- =========================================================
+       CUSTOMER VIEW (KHÁCH HÀNG GỬI LINK DRIVE & XEM TIẾN ĐỘ)
+       ========================================================= -->
+  <main id="customerView" class="container page-section">
+    <div class="hero-banner">
+      <div class="hero-text">
+        <h1 id="heroTitle">Gửi Link File In 3D Nhanh Chóng</h1>
+        <p id="heroAnnouncement">Chào mừng! Nhập Họ tên, Lớp, MSSV và gửi Link Google Drive (nhớ bật quyền "Bất kỳ ai có đường liên kết đều có thể xem").</p>
+      </div>
+      <div class="hero-steps">
+        <div class="step-pill"><strong>1.</strong> Nhập Tên, Lớp, MSSV &amp; Link Drive</div>
+        <div class="step-pill"><strong>2.</strong> Nhận báo giá trực tiếp trên web</div>
+        <div class="step-pill"><strong>3.</strong> Theo dõi trạng thái <em>Đã in xong</em></div>
+      </div>
+    </div>
+
+    <div class="customer-grid">
+      <!-- LEFT: SUBMIT DRIVE LINK FORM -->
+      <section class="card upload-card">
+        <div class="card-header">
+          <h2>🔗 Gửi Đơn In 3D Mới</h2>
+          <span class="badge badge-blue">Qua Link Google Drive</span>
+        </div>
+
+        <form id="orderSubmitForm" class="form-stack">
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="inpStudentName">Họ và tên <span class="req">*</span></label>
+              <input type="text" id="inpStudentName" required placeholder="VD: Nguyễn Văn An" />
+            </div>
+            <div class="form-group">
+              <label for="inpStudentId">Mã số sinh viên (MSSV) <span class="req">*</span></label>
+              <input type="text" id="inpStudentId" required placeholder="VD: 22110045" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="inpClassName">Lớp <span class="req">*</span></label>
+            <input type="text" id="inpClassName" list="classDatalist" required placeholder="Chọn lớp có sẵn hoặc gõ tên lớp (VD: K18-CNTT)" autocomplete="off" />
+            <datalist id="classDatalist"></datalist>
+            <div class="quick-classes" id="quickClassChips"></div>
+          </div>
+
+          <!-- DRIVE LINKS LIST -->
+          <div class="form-group">
+            <div class="links-header">
+              <label>Link Google Drive chứa file in 3D <span class="req">*</span></label>
+              <button type="button" class="btn btn-outline btn-xs" onclick="addDriveLinkRow()">+ Thêm link khác</button>
+            </div>
+            <div id="driveLinksContainer" class="drive-links-container"></div>
+            <div class="drive-tip">
+              💡 <strong>Lưu ý:</strong> Trên Google Drive, chọn <em>Chia sẻ → Bất kỳ ai có đường liên kết (Người xem)</em> để xưởng mở và tải được file của bạn.
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="inpMaterial">Chất liệu</label>
+              <select id="inpMaterial">
+                <option value="PLA">PLA</option>
+                <option value="PETG">PETG</option>
+                <option value="ABS">ABS</option>
+                <option value="Resin">Resin</option>
+                <option value="TPU">TPU (Dẻo)</option>
+                <option value="Khác">Khác</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="inpColor">Màu sắc</label>
+              <input type="text" id="inpColor" placeholder="VD: Trắng / Đen" />
+            </div>
+            <div class="form-group">
+              <label for="inpQuantity">Số lượng bản</label>
+              <input type="number" id="inpQuantity" value="1" min="1" max="999" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="inpCustomerNote">Ghi chú yêu cầu (không bắt buộc)</label>
+            <input type="text" id="inpCustomerNote" placeholder="VD: In đặc 20%, độ mịn cao, cần gấp thứ 5..." />
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg" id="btnSubmitOrder">
+            <span>🚀 Gửi Đơn In Lên Hệ Thống</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- RIGHT: CUSTOMER ORDER TRACKER -->
+      <section class="card tracker-card">
+        <div class="card-header">
+          <div>
+            <h2>🔍 File Của Bạn &amp; Báo Giá Theo Lớp</h2>
+            <p class="muted-text">Chỉ cần nhập MSSV / Tên hoặc bấm vào Lớp của bạn để xem tiến độ &amp; giá tiền</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="refreshPublicData()">🔄 Làm mới</button>
+        </div>
+
+        <div id="mySavedBanner" class="my-saved-banner hidden">
+          <div>
+            <span class="tag-me">File của bạn</span>
+            <strong id="mySavedInfo"></strong>
+          </div>
+          <div class="banner-actions">
+            <button class="btn btn-sm btn-primary" onclick="filterCustomerBySaved()">Xem file của tôi</button>
+            <button class="btn btn-sm btn-ghost" onclick="clearSavedStudent()">Đổi MSSV</button>
+          </div>
+        </div>
+
+        <div class="tracker-controls">
+          <div class="search-box">
+            <input type="text" id="custSearchInput" placeholder="Tìm theo MSSV, Họ tên hoặc Tên file..." oninput="renderCustomerOrders()" />
+          </div>
+          <select id="custStatusFilter" onchange="renderCustomerOrders()">
+            <option value="all">Tất cả trạng thái</option>
+            <option value="pending">Chờ duyệt / Báo giá</option>
+            <option value="printing">Đang in</option>
+            <option value="done">Đã in xong ✓</option>
+          </select>
+        </div>
+
+        <div class="class-tabs" id="custClassTabs"></div>
+        <div id="custOrdersList" class="cust-orders-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       MANAGER VIEW (ĐĂNG NHẬP & QUẢN LÝ)
+       ========================================================= -->
+  <main id="managerView" class="container page-section hidden">
+    <section id="managerLoginBox" class="login-wrapper">
+      <div class="card login-card">
+        <div class="login-icon">🔐</div>
+        <h2>Đăng Nhập Quản Lý</h2>
+        <p class="muted-text">Dành cho chủ xưởng và các bạn được chia sẻ quyền quản lý</p>
+        <form id="loginForm" class="form-stack">
+          <div class="form-group">
+            <label for="loginUsername">Tên đăng nhập</label>
+            <input type="text" id="loginUsername" required placeholder="admin" />
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Mật khẩu</label>
+            <input type="password" id="loginPassword" required placeholder="••••••" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg">Đăng Nhập</button>
+        </form>
+        <div class="login-hint">
+          <div>Tài khoản mặc định ban đầu: <code>admin</code> / <code>admin123</code></div>
+          <button type="button" class="btn-link" onclick="fillDefaultAdmin()">Điền nhanh tài khoản mặc định</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="managerDashboard" class="hidden">
+      <div class="manager-header-bar card">
+        <div class="mgr-user-info">
+          <div class="mgr-avatar" id="mgrAvatar">A</div>
+          <div>
+            <div class="mgr-greeting">Xin chào, <strong id="mgrDisplayName">Admin</strong> <span class="role-badge" id="mgrRoleBadge">Chủ xưởng</span></div>
+            <div class="muted-text" id="mgrUsernameLine">@admin</div>
+          </div>
+        </div>
+        <div class="mgr-subtabs">
+          <button class="subtab-btn active" id="subtabOrders" onclick="switchManagerSubtab('orders')">📁 Quản Lý File &amp; Lớp</button>
+          <button class="subtab-btn" id="subtabTeam" onclick="switchManagerSubtab('team')">🤝 Share Quyền Quản Lý</button>
+          <button class="subtab-btn" id="subtabSettings" onclick="switchManagerSubtab('settings')">🔗 Link Gửi Khách &amp; Cài Đặt</button>
+          <button class="btn btn-outline btn-sm" onclick="logoutManager()">Đăng xuất</button>
+        </div>
+      </div>
+
+      <!-- SUBTAB 1: ORDERS & CLASSES -->
+      <div id="mgrPanelOrders">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Tổng số đơn</div>
+            <div class="stat-value" id="statTotal">0</div>
+          </div>
+          <div class="stat-card stat-amber">
+            <div class="stat-label">Chờ in / Chờ báo giá</div>
+            <div class="stat-value" id="statPending">0</div>
+          </div>
+          <div class="stat-card stat-blue">
+            <div class="stat-label">Đang in</div>
+            <div class="stat-value" id="statPrinting">0</div>
+          </div>
+          <div class="stat-card stat-green">
+            <div class="stat-label">Đã in xong ✓</div>
+            <div class="stat-value" id="statDone">0</div>
+          </div>
+          <div class="stat-card stat-purple">
+            <div class="stat-label">Tổng tiền đã báo giá</div>
+            <div class="stat-value" id="statRevenue">0 đ</div>
+          </div>
+        </div>
+
+        <div class="mgr-workspace">
+          <aside class="card classes-sidebar">
+            <div class="sidebar-header">
+              <h3>🏫 Danh Sách Lớp</h3>
+              <button class="btn btn-primary btn-xs" onclick="openCreateClassModal()">+ Thêm lớp</button>
+            </div>
+            <p class="muted-text small-note">Đơn tự động chia theo lớp. Bấm ✏️ để đổi tên lớp.</p>
+            <div id="mgrClassList" class="mgr-class-list"></div>
+          </aside>
+
+          <div class="card orders-panel">
+            <div class="orders-toolbar">
+              <div class="toolbar-left">
+                <h3 id="currentClassHeading">Tất cả các lớp</h3>
+                <button class="btn btn-outline btn-xs hidden" id="btnRenameCurrentClass" onclick="renameSelectedClass()">✏️ Đổi tên lớp này</button>
+              </div>
+              <div class="toolbar-right">
+                <input type="text" id="mgrSearchInput" placeholder="Tìm tên, MSSV, tên file..." oninput="renderManagerOrders()" />
+                <select id="mgrStatusFilter" onchange="renderManagerOrders()">
+                  <option value="all">Tất cả trạng thái</option>
+                  <option value="pending">Chờ duyệt / Chờ in</option>
+                  <option value="printing">Đang in</option>
+                  <option value="done">Đã in xong</option>
+                  <option value="delivered">Đã giao</option>
+                  <option value="unquoted">Chưa báo giá</option>
+                </select>
+                <button class="btn btn-outline btn-sm" onclick="loadManagerDashboard()">🔄</button>
+              </div>
+            </div>
+
+            <div id="bulkBar" class="bulk-bar hidden">
+              <span>Đã chọn <strong id="bulkCount">0</strong> đơn:</span>
+              <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_done')">✓ Tích Đã In Xong</button>
+              <button class="btn btn-info btn-xs" onclick="runBulkAction('mark_printing')">🖨️ Đánh dấu Đang In</button>
+              <button class="btn btn-outline btn-xs" onclick="runBulkAction('mark_delivered')">📦 Đã Giao Khách</button>
+              <button class="btn btn-ghost btn-xs" onclick="clearBulkSelection()">Bỏ chọn</button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="orders-table">
+                <thead>
+                  <tr>
+                    <th style="width:36px;"><input type="checkbox" id="chkSelectAll" onchange="toggleSelectAll(this.checked)" /></th>
+                    <th>Khách hàng &amp; Lớp</th>
+                    <th>Link File In 3D</th>
+                    <th>Thông số</th>
+                    <th>Báo giá (VNĐ)</th>
+                    <th>Tích Đã In Xong</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="mgrOrdersTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 2: SHARE QUYỀN QUẢN LÝ -->
+      <div id="mgrPanelTeam" class="hidden">
+        <div class="team-grid">
+          <div class="card">
+            <h3>🔗 Tạo Link Share Quyền Quản Lý</h3>
+            <p class="muted-text">Gửi link này cho bạn đồng quản lý qua Zalo / Messenger. Khi họ bấm vào link, họ sẽ tự tạo tài khoản quản lý riêng và cùng vào mở Link Drive nhận file, tích in xong, báo giá và đổi tên lớp.</p>
+            <form id="createInviteForm" class="form-stack mt-12">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="inviteLabel">Tên / Ghi chú người nhận</label>
+                  <input type="text" id="inviteLabel" placeholder="VD: Bạn Minh - Ca Tối" />
+                </div>
+                <div class="form-group">
+                  <label for="inviteRole">Mức quyền</label>
+                  <select id="inviteRole">
+                    <option value="manager">Đồng quản lý (Nhận file, in xong, báo giá, đổi tên lớp)</option>
+                    <option value="owner">Chủ xưởng (Toàn quyền)</option>
+                  </select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">✨ Tạo Link Share Quyền</button>
+            </form>
+
+            <div id="generatedInviteBox" class="invite-result hidden">
+              <label>Copy link này gửi cho bạn quản lý:</label>
+              <div class="copy-row">
+                <input type="text" id="generatedInviteUrl" readonly />
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyInputValue('generatedInviteUrl')">Copy Link</button>
+              </div>
+            </div>
+
+            <h4 class="mt-20">Danh sách Link mời đã tạo</h4>
+            <div id="invitesList" class="invites-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>👤 Hoặc Tạo Tài Khoản Trực Tiếp</h3>
+            <p class="muted-text">Tạo sẵn tên đăng nhập và mật khẩu rồi gửi cho bạn đồng quản lý.</p>
+            <form id="createManagerForm" class="form-stack mt-12">
+              <div class="form-group">
+                <label for="newMgrName">Tên hiển thị <span class="req">*</span></label>
+                <input type="text" id="newMgrName" required placeholder="VD: Trần Hoàng Nam" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="newMgrUsername">Tên đăng nhập <span class="req">*</span></label>
+                  <input type="text" id="newMgrUsername" required placeholder="VD: nam3d" />
+                </div>
+                <div class="form-group">
+                  <label for="newMgrPassword">Mật khẩu <span class="req">*</span></label>
+                  <input type="text" id="newMgrPassword" required placeholder="Ít nhất 4 ký tự" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="newMgrRole">Vai trò</label>
+                <select id="newMgrRole">
+                  <option value="manager">Đồng quản lý</option>
+                  <option value="owner">Chủ xưởng</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-success">➕ Tạo Tài Khoản Quản Lý</button>
+            </form>
+
+            <h4 class="mt-20">Danh sách Quản Lý Hiện Có</h4>
+            <div id="managersList" class="managers-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 3: SETTINGS & SHARE LINK FOR CUSTOMERS -->
+      <div id="mgrPanelSettings" class="hidden">
+        <div class="team-grid">
+          <div class="card">
+            <h3>🔗 Link Gửi Cho Khách Hàng</h3>
+            <p class="muted-text">Khi bạn đưa web lên mạng (Vercel + Supabase miễn phí), copy link bên dưới gửi cho khách hàng / sinh viên để họ gửi Link Drive và xem báo giá:</p>
+            <div class="form-stack mt-12">
+              <div class="form-group">
+                <label>Link trang web hiện tại</label>
+                <div class="copy-row">
+                  <input type="text" id="shareOriginUrl" readonly />
+                  <button type="button" class="btn btn-primary btn-sm" onclick="copyInputValue('shareOriginUrl')">Copy</button>
+                </div>
+              </div>
+              <div class="info-callout" id="storageStatusBox">
+                ℹ️ Trạng thái lưu trữ dữ liệu sẽ hiển thị tại đây.
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>⚙️ Thông Tin Công Ty &amp; Bảo Mật</h3>
+            <form id="settingsForm" class="form-stack mt-12">
+              <div class="form-group">
+                <label for="setCompanyName">Tên công ty / Xưởng in 3D</label>
+                <input type="text" id="setCompanyName" required />
+              </div>
+              <div class="form-group">
+                <label for="setAnnouncement">Thông báo hiển thị cho khách</label>
+                <textarea id="setAnnouncement" rows="2"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="setMaterials">Danh sách chất liệu (cách nhau bằng dấu phẩy)</label>
+                <input type="text" id="setMaterials" />
+              </div>
+              <button type="submit" class="btn btn-primary">💾 Lưu Cài Đặt</button>
+            </form>
+
+            <hr class="divider" />
+            <h4>🔑 Đổi Mật Khẩu Của Bạn</h4>
+            <form id="changePassForm" class="form-stack mt-12">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="oldPass">Mật khẩu hiện tại</label>
+                  <input type="password" id="oldPass" required />
+                </div>
+                <div class="form-group">
+                  <label for="newPass">Mật khẩu mới</label>
+                  <input type="password" id="newPass" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-outline">Cập nhật mật khẩu</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- QUOTE MODAL -->
+  <div id="quoteModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('quoteModal')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>💰 Báo Giá Cho Khách</h3>
+        <button class="modal-close" onclick="closeModal('quoteModal')">&times;</button>
+      </div>
+      <form id="quoteForm" class="form-stack">
+        <input type="hidden" id="quoteOrderId" />
+        <div id="quoteOrderSummary" class="quote-summary"></div>
+        <div class="form-group">
+          <label for="quotePriceInput">Số tiền báo giá (VNĐ)</label>
+          <input type="number" id="quotePriceInput" min="0" step="1000" placeholder="VD: 50000" />
+          <div class="quick-prices">
+            <button type="button" class="chip-btn" onclick="setQuickPrice(20000)">20.000đ</button>
+            <button type="button" class="chip-btn" onclick="setQuickPrice(35000)">35.000đ</button>
+            <button type="button" class="chip-btn" onclick="setQuickPrice(50000)">50.000đ</button>
+            <button type="button" class="chip-btn" onclick="setQuickPrice(80000)">80.000đ</button>
+            <button type="button" class="chip-btn" onclick="setQuickPrice(100000)">100.000đ</button>
+            <button type="button" class="chip-btn" onclick="setQuickPrice(150000)">150.000đ</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="quoteNoteInput">Ghi chú báo giá gửi khách</label>
+          <input type="text" id="quoteNoteInput" placeholder="VD: 35g nhựa PLA trắng, thời gian in ~4 tiếng" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('quoteModal')">Hủy</button>
+          <button type="submit" class="btn btn-primary">💾 Lưu Báo Giá</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CLASS RENAME / CREATE MODAL -->
+  <div id="classModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('classModal')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="classModalTitle">Đổi Tên Lớp</h3>
+        <button class="modal-close" onclick="closeModal('classModal')">&times;</button>
+      </div>
+      <form id="classModalForm" class="form-stack">
+        <input type="hidden" id="classModalId" />
+        <div class="form-group">
+          <label for="classModalName">Tên lớp <span class="req">*</span></label>
+          <input type="text" id="classModalName" required placeholder="VD: K18-CNTT-Nhom1" />
+          <small class="muted-text" id="classModalHint">Nếu nhập trùng tên với lớp đã có, hệ thống sẽ tự động gộp đơn của 2 lớp lại.</small>
+        </div>
+        <div class="form-group">
+          <label for="classModalDesc">Ghi chú lớp (không bắt buộc)</label>
+          <input type="text" id="classModalDesc" placeholder="VD: Lớp thầy Hùng - Đồ án môn học" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('classModal')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu Lớp</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- INVITE ACCEPT MODAL -->
+  <div id="inviteModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>🤝 Nhận Quyền Quản Lý</h3>
+      </div>
+      <p id="inviteModalDesc" class="muted-text"></p>
+      <form id="acceptInviteForm" class="form-stack mt-12">
+        <input type="hidden" id="acceptInviteToken" />
+        <div class="form-group">
+          <label for="accName">Tên của bạn <span class="req">*</span></label>
+          <input type="text" id="accName" required placeholder="VD: Minh Anh" />
+        </div>
+        <div class="form-group">
+          <label for="accUsername">Tên đăng nhập muốn dùng <span class="req">*</span></label>
+          <input type="text" id="accUsername" required placeholder="VD: minhanh" />
+        </div>
+        <div class="form-group">
+          <label for="accPassword">Mật khẩu <span class="req">*</span></label>
+          <input type="password" id="accPassword" required placeholder="Ít nhất 4 ký tự" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('inviteModal')">Để sau</button>
+          <button type="submit" class="btn btn-primary">Kích Hoạt &amp; Vào Quản Lý</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

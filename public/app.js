@@ -1,0 +1,1130 @@
+// =========================================================
+// STATE & CONFIG
+// =========================================================
+const state = {
+  view: 'customer', // 'customer' | 'manager'
+  mgrSubtab: 'orders', // 'orders' | 'team' | 'settings'
+  token: localStorage.getItem('p3d_token') || '',
+  session: null,
+  settings: { companyName: '3D Print Studio', announcement: '', defaultMaterials: 'PLA,PETG,ABS,Resin,TPU' },
+  classes: [],
+  publicOrders: [],
+  mgrOrders: [],
+  managers: [],
+  invites: [],
+  cloudMode: false,
+  custSelectedClassId: 'all',
+  mgrSelectedClassId: 'all',
+  driveRows: [{ fileName: '', driveLink: '' }],
+  bulkIds: new Set(),
+  savedStudent: loadSavedStudent()
+};
+
+function loadSavedStudent() {
+  try {
+    const raw = localStorage.getItem('p3d_student');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveStudentLocal(name, studentId, className) {
+  const obj = { name, studentId, className };
+  state.savedStudent = obj;
+  localStorage.setItem('p3d_student', JSON.stringify(obj));
+}
+
+// =========================================================
+// INITIALIZATION
+// =========================================================
+document.addEventListener('DOMContentLoaded', async () => {
+  renderDriveLinkRows();
+  bindEvents();
+  await refreshPublicData();
+  applySavedStudentToForm();
+
+  const params = new URLSearchParams(window.location.search);
+  const inviteToken = params.get('invite');
+  if (inviteToken) {
+    await checkInviteToken(inviteToken);
+  }
+
+  if (state.token) {
+    await checkExistingSession();
+  }
+
+  setInterval(() => {
+    if (state.view === 'customer') refreshPublicData(true);
+  }, 30000);
+});
+
+function bindEvents() {
+  document.getElementById('orderSubmitForm').addEventListener('submit', handleOrderSubmit);
+  document.getElementById('loginForm').addEventListener('submit', handleLoginSubmit);
+  document.getElementById('quoteForm').addEventListener('submit', handleSaveQuote);
+  document.getElementById('classModalForm').addEventListener('submit', handleClassModalSubmit);
+  document.getElementById('createInviteForm').addEventListener('submit', handleCreateInvite);
+  document.getElementById('createManagerForm').addEventListener('submit', handleCreateManager);
+  document.getElementById('acceptInviteForm').addEventListener('submit', handleAcceptInvite);
+  document.getElementById('settingsForm').addEventListener('submit', handleSaveSettings);
+  document.getElementById('changePassForm').addEventListener('submit', handleChangePassword);
+}
+
+// =========================================================
+// HELPERS
+// =========================================================
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast' + (type === 'success' ? ' toast-success' : type === 'error' ? ' toast-error' : '');
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+
+function esc(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatMoney(val) {
+  if (val === null || val === undefined || val === '') return null;
+  const n = Number(val);
+  if (isNaN(n)) return null;
+  return n.toLocaleString('vi-VN') + ' đ';
+}
+
+function formatTime(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    const pad = (x) => String(x).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  } catch {
+    return iso;
+  }
+}
+
+function statusBadgeHtml(order) {
+  if (order.status === 'delivered') return '<span class="badge badge-purple">📦 Đã giao</span>';
+  if (order.isPrinted || order.status === 'done') return '<span class="badge badge-green">✓ Đã in xong</span>';
+  if (order.status === 'printing') return '<span class="badge badge-blue">🖨️ Đang in</span>';
+  return '<span class="badge badge-amber">⏳ Chờ xử lý</span>';
+}
+
+async function apiFetch(url, options = {}) {
+  const headers = options.headers ? { ...options.headers } : {};
+  if (state.token) {
+    headers['Authorization'] = 'Bearer ' + state.token;
+  }
+  const res = await fetch(url, { ...options, headers });
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text }; }
+  if (!res.ok) {
+    throw new Error(data.error || ('Lỗi HTTP ' + res.status));
+  }
+  return data;
+}
+
+function switchMainView(view) {
+  state.view = view;
+  document.getElementById('customerView').classList.toggle('hidden', view !== 'customer');
+  document.getElementById('managerView').classList.toggle('hidden', view !== 'manager');
+  document.getElementById('navCustomerBtn').classList.toggle('active', view === 'customer');
+  document.getElementById('navManagerBtn').classList.toggle('active', view === 'manager');
+
+  if (view === 'customer') {
+    refreshPublicData();
+  } else if (state.session) {
+    loadManagerDashboard();
+  }
+}
+
+function switchManagerSubtab(subtab) {
+  state.mgrSubtab = subtab;
+  document.getElementById('mgrPanelOrders').classList.toggle('hidden', subtab !== 'orders');
+  document.getElementById('mgrPanelTeam').classList.toggle('hidden', subtab !== 'team');
+  document.getElementById('mgrPanelSettings').classList.toggle('hidden', subtab !== 'settings');
+
+  document.getElementById('subtabOrders').classList.toggle('active', subtab === 'orders');
+  document.getElementById('subtabTeam').classList.toggle('active', subtab === 'team');
+  document.getElementById('subtabSettings').classList.toggle('active', subtab === 'settings');
+
+  if (subtab === 'settings') populateSettingsForm();
+}
+
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+function copyInputValue(inputId) {
+  const el = document.getElementById(inputId);
+  el.select();
+  navigator.clipboard.writeText(el.value).then(() => {
+    showToast('Đã copy vào clipboard!', 'success');
+  }).catch(() => {
+    document.execCommand('copy');
+    showToast('Đã copy!', 'success');
+  });
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('Đã copy link!', 'success');
+  });
+}
+
+// =========================================================
+// DRIVE LINK ROWS (CUSTOMER FORM)
+// =========================================================
+function addDriveLinkRow() {
+  state.driveRows.push({ fileName: '', driveLink: '' });
+  renderDriveLinkRows();
+}
+
+function removeDriveLinkRow(idx) {
+  if (state.driveRows.length <= 1) return;
+  state.driveRows.splice(idx, 1);
+  renderDriveLinkRows();
+}
+
+function updateDriveRow(idx, field, val) {
+  if (state.driveRows[idx]) state.driveRows[idx][field] = val;
+}
+
+function renderDriveLinkRows() {
+  const container = document.getElementById('driveLinksContainer');
+  container.innerHTML = state.driveRows.map((row, idx) => `
+    <div class="drive-link-row">
+      <div class="drive-link-top">
+        <input type="text" placeholder="Tên chi tiết / Tên file (VD: Tay_robot.stl)" value="${esc(row.fileName)}" oninput="updateDriveRow(${idx}, 'fileName', this.value)" />
+        ${state.driveRows.length > 1 ? `<button type="button" class="btn btn-danger-outline btn-xs" onclick="removeDriveLinkRow(${idx})">Xóa</button>` : ''}
+      </div>
+      <input type="text" required placeholder="Dán Link Google Drive vào đây (https://drive.google.com/...)" value="${esc(row.driveLink)}" oninput="updateDriveRow(${idx}, 'driveLink', this.value)" />
+    </div>
+  `).join('');
+}
+
+// =========================================================
+// CUSTOMER FLOW
+// =========================================================
+async function refreshPublicData(silent = false) {
+  try {
+    const data = await apiFetch('/api/public/bootstrap');
+    state.settings = data.settings || state.settings;
+    state.classes = data.classes || [];
+    state.publicOrders = data.orders || [];
+
+    applySettingsUI();
+    renderClassDatalist();
+    renderCustomerClassTabs();
+    renderSavedStudentBanner();
+    renderCustomerOrders();
+
+    const pendingCount = state.publicOrders.filter(o => !o.isPrinted && o.status !== 'delivered').length;
+    const badge = document.getElementById('navPendingBadge');
+    badge.textContent = pendingCount;
+    badge.classList.toggle('hidden', pendingCount === 0);
+  } catch (err) {
+    if (!silent) showToast('Không tải được dữ liệu: ' + err.message, 'error');
+  }
+}
+
+function applySettingsUI() {
+  document.getElementById('brandCompanyName').textContent = state.settings.companyName || '3D Print Studio';
+  document.title = (state.settings.companyName || '3D Print Studio') + ' — Gửi Link File & Quản Lý In 3D';
+  if (state.settings.announcement) {
+    document.getElementById('heroAnnouncement').textContent = state.settings.announcement;
+  }
+  const matSelect = document.getElementById('inpMaterial');
+  if (state.settings.defaultMaterials && matSelect) {
+    const cur = matSelect.value;
+    const mats = state.settings.defaultMaterials.split(',').map(x => x.trim()).filter(Boolean);
+    if (mats.length > 0) {
+      matSelect.innerHTML = mats.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('') + '<option value="Khác">Khác</option>';
+      if (mats.includes(cur)) matSelect.value = cur;
+    }
+  }
+}
+
+function renderClassDatalist() {
+  const dl = document.getElementById('classDatalist');
+  dl.innerHTML = state.classes.map(c => `<option value="${esc(c.name)}">`).join('');
+
+  const chips = document.getElementById('quickClassChips');
+  if (state.classes.length === 0) {
+    chips.innerHTML = '';
+  } else {
+    chips.innerHTML = '<span class="muted-text" style="font-size:12px;margin-right:4px;">Chọn nhanh lớp:</span>' +
+      state.classes.slice(0, 8).map(c => `<button type="button" class="chip-btn" onclick="pickClassChip('${esc(c.name)}')">${esc(c.name)}</button>`).join('');
+  }
+}
+
+function pickClassChip(name) {
+  document.getElementById('inpClassName').value = name;
+}
+
+function applySavedStudentToForm() {
+  if (!state.savedStudent) return;
+  if (state.savedStudent.name) document.getElementById('inpStudentName').value = state.savedStudent.name;
+  if (state.savedStudent.studentId) document.getElementById('inpStudentId').value = state.savedStudent.studentId;
+  if (state.savedStudent.className) document.getElementById('inpClassName').value = state.savedStudent.className;
+}
+
+function renderSavedStudentBanner() {
+  const banner = document.getElementById('mySavedBanner');
+  if (!state.savedStudent || !state.savedStudent.studentId) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const myFiles = state.publicOrders.filter(o =>
+    o.studentId.toLowerCase() === state.savedStudent.studentId.toLowerCase()
+  );
+  document.getElementById('mySavedInfo').textContent =
+    `${state.savedStudent.name || ''} (${state.savedStudent.studentId}) — ${myFiles.length} đơn đã gửi`;
+  banner.classList.remove('hidden');
+}
+
+function filterCustomerBySaved() {
+  if (!state.savedStudent || !state.savedStudent.studentId) return;
+  document.getElementById('custSearchInput').value = state.savedStudent.studentId;
+  state.custSelectedClassId = 'all';
+  renderCustomerClassTabs();
+  renderCustomerOrders();
+}
+
+function clearSavedStudent() {
+  localStorage.removeItem('p3d_student');
+  state.savedStudent = null;
+  document.getElementById('custSearchInput').value = '';
+  renderSavedStudentBanner();
+  renderCustomerOrders();
+}
+
+async function handleOrderSubmit(e) {
+  e.preventDefault();
+  const studentName = document.getElementById('inpStudentName').value.trim();
+  const studentId = document.getElementById('inpStudentId').value.trim();
+  const className = document.getElementById('inpClassName').value.trim();
+  const material = document.getElementById('inpMaterial').value;
+  const color = document.getElementById('inpColor').value.trim();
+  const quantity = Number(document.getElementById('inpQuantity').value) || 1;
+  const customerNote = document.getElementById('inpCustomerNote').value.trim();
+
+  if (!studentName || !studentId || !className) {
+    showToast('Vui lòng nhập đầy đủ Tên, MSSV và Lớp!', 'error');
+    return;
+  }
+
+  const items = state.driveRows
+    .map(r => ({ fileName: (r.fileName || '').trim() || 'File in 3D', driveLink: (r.driveLink || '').trim() }))
+    .filter(r => r.driveLink);
+
+  if (items.length === 0) {
+    showToast('Vui lòng dán ít nhất 1 Link Google Drive!', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnSubmitOrder');
+  btn.disabled = true;
+  btn.innerHTML = '<span>⏳ Đang gửi đơn...</span>';
+
+  try {
+    const data = await apiFetch('/api/public/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ studentName, studentId, className, material, color, quantity, customerNote, items })
+    });
+
+    saveStudentLocal(studentName, studentId, className);
+    state.driveRows = [{ fileName: '', driveLink: '' }];
+    renderDriveLinkRows();
+    document.getElementById('inpCustomerNote').value = '';
+    showToast(data.message || 'Gửi đơn thành công!', 'success');
+
+    await refreshPublicData(true);
+    if (data.orders && data.orders[0]) {
+      state.custSelectedClassId = data.orders[0].classId;
+      renderCustomerClassTabs();
+      renderCustomerOrders();
+    }
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>🚀 Gửi Đơn In Lên Hệ Thống</span>';
+  }
+}
+
+function renderCustomerClassTabs() {
+  const container = document.getElementById('custClassTabs');
+  const counts = {};
+  for (const o of state.publicOrders) {
+    counts[o.classId] = (counts[o.classId] || 0) + 1;
+  }
+
+  let html = `<button class="class-tab ${state.custSelectedClassId === 'all' ? 'active' : ''}" onclick="selectCustomerClass('all')">
+    Tất cả lớp <span class="count-pill">${state.publicOrders.length}</span>
+  </button>`;
+
+  for (const c of state.classes) {
+    const cnt = counts[c.id] || 0;
+    html += `<button class="class-tab ${state.custSelectedClassId === c.id ? 'active' : ''}" onclick="selectCustomerClass('${esc(c.id)}')">
+      ${esc(c.name)} <span class="count-pill">${cnt}</span>
+    </button>`;
+  }
+  container.innerHTML = html;
+}
+
+function selectCustomerClass(clsId) {
+  state.custSelectedClassId = clsId;
+  renderCustomerClassTabs();
+  renderCustomerOrders();
+}
+
+function renderCustomerOrders() {
+  const q = document.getElementById('custSearchInput').value.trim().toLowerCase();
+  const statusF = document.getElementById('custStatusFilter').value;
+  const listEl = document.getElementById('custOrdersList');
+
+  const filtered = state.publicOrders.filter(o => {
+    if (state.custSelectedClassId !== 'all' && o.classId !== state.custSelectedClassId) return false;
+    if (statusF === 'pending' && (o.isPrinted || o.status === 'printing' || o.status === 'delivered')) return false;
+    if (statusF === 'printing' && o.status !== 'printing') return false;
+    if (statusF === 'done' && !o.isPrinted) return false;
+    if (q) {
+      const hay = `${o.studentName} ${o.studentId} ${o.className} ${o.fileName}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="empty-state">Chưa có đơn nào khớp bộ lọc. Hãy gửi Link Drive ở form bên trái hoặc chọn lớp khác!</div>';
+    return;
+  }
+
+  const savedSid = state.savedStudent && state.savedStudent.studentId ? state.savedStudent.studentId.toLowerCase() : '';
+
+  listEl.innerHTML = filtered.map(o => {
+    const isMine = savedSid && o.studentId.toLowerCase() === savedSid;
+    const priceStr = formatMoney(o.quotePrice);
+    return `
+      <div class="cust-order-card ${isMine ? 'is-mine' : ''} ${o.isPrinted ? 'is-done' : ''}">
+        <div class="cust-order-main">
+          <div class="cust-order-title">
+            <span>📄 ${esc(o.fileName)}</span>
+            ${statusBadgeHtml(o)}
+            ${isMine ? '<span class="tag-me">Của bạn</span>' : ''}
+          </div>
+          <div class="cust-order-sub">
+            <strong>${esc(o.studentName)}</strong> • MSSV: <code>${esc(o.studentId)}</code> • Lớp: <strong>${esc(o.className)}</strong>
+          </div>
+          <div class="cust-order-sub">
+            Chất liệu: ${esc(o.material || 'PLA')} ${o.color ? '• Màu: ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • 🔗 Đã gửi Link Drive • ${formatTime(o.createdAt)}
+          </div>
+          ${o.customerNote ? `<div class="cust-order-sub">📝 Ghi chú: ${esc(o.customerNote)}</div>` : ''}
+        </div>
+        <div class="cust-order-quote">
+          ${priceStr
+            ? `<div class="price-tag">${priceStr}</div>`
+            : `<div class="price-pending">Chờ báo giá</div>`
+          }
+          ${o.quoteNote ? `<div class="muted-text" style="max-width:220px;">💬 ${esc(o.quoteNote)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// =========================================================
+// AUTH & INVITE FLOW
+// =========================================================
+function fillDefaultAdmin() {
+  document.getElementById('loginUsername').value = 'admin';
+  document.getElementById('loginPassword').value = 'admin123';
+}
+
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  try {
+    const data = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    state.token = data.token;
+    state.session = data.session;
+    localStorage.setItem('p3d_token', state.token);
+    showToast('Đăng nhập quản lý thành công!', 'success');
+    showManagerDashboardUI();
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function checkExistingSession() {
+  try {
+    const data = await apiFetch('/api/auth/me');
+    state.session = data.session;
+    showManagerDashboardUI();
+  } catch {
+    state.token = '';
+    state.session = null;
+    localStorage.removeItem('p3d_token');
+  }
+}
+
+function showManagerDashboardUI() {
+  if (!state.session) {
+    document.getElementById('managerLoginBox').classList.remove('hidden');
+    document.getElementById('managerDashboard').classList.add('hidden');
+    return;
+  }
+  document.getElementById('managerLoginBox').classList.add('hidden');
+  document.getElementById('managerDashboard').classList.remove('hidden');
+  document.getElementById('mgrDisplayName').textContent = state.session.name;
+  document.getElementById('mgrAvatar').textContent = (state.session.name || 'A').charAt(0).toUpperCase();
+  document.getElementById('mgrRoleBadge').textContent = state.session.role === 'owner' ? 'Chủ xưởng' : 'Đồng quản lý';
+  document.getElementById('mgrUsernameLine').textContent = '@' + state.session.username;
+}
+
+async function logoutManager() {
+  try { await apiFetch('/api/auth/logout', { method: 'POST' }); } catch {}
+  state.token = '';
+  state.session = null;
+  localStorage.removeItem('p3d_token');
+  showManagerDashboardUI();
+  showToast('Đã đăng xuất.');
+}
+
+async function checkInviteToken(token) {
+  try {
+    const data = await apiFetch('/api/auth/invite-info?token=' + encodeURIComponent(token));
+    if (data.valid) {
+      document.getElementById('acceptInviteToken').value = token;
+      document.getElementById('inviteModalDesc').textContent =
+        `${data.createdBy} đã mời bạn tham gia quản lý "${data.companyName}" với vai trò ${data.role === 'owner' ? 'Chủ xưởng' : 'Đồng quản lý'}.`;
+      openModal('inviteModal');
+    }
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleAcceptInvite(e) {
+  e.preventDefault();
+  const token = document.getElementById('acceptInviteToken').value;
+  const name = document.getElementById('accName').value.trim();
+  const username = document.getElementById('accUsername').value.trim();
+  const password = document.getElementById('accPassword').value;
+
+  try {
+    const data = await apiFetch('/api/auth/accept-invite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, name, username, password })
+    });
+    state.token = data.token;
+    state.session = data.session;
+    localStorage.setItem('p3d_token', state.token);
+    closeModal('inviteModal');
+    window.history.replaceState({}, document.title, '/');
+    showToast('Kích hoạt quyền quản lý thành công!', 'success');
+    switchMainView('manager');
+    showManagerDashboardUI();
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// =========================================================
+// MANAGER DASHBOARD
+// =========================================================
+async function loadManagerDashboard() {
+  if (!state.session) return;
+  try {
+    const data = await apiFetch('/api/admin/dashboard');
+    state.session = data.session;
+    state.settings = data.settings;
+    state.classes = data.classes || [];
+    state.mgrOrders = data.orders || [];
+    state.managers = data.managers || [];
+    state.invites = data.invites || [];
+    state.cloudMode = Boolean(data.cloudMode);
+
+    showManagerDashboardUI();
+    renderManagerStats();
+    renderManagerClassSidebar();
+    renderManagerOrders();
+    renderTeamPanel();
+    applySettingsUI();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function renderManagerStats() {
+  const orders = state.mgrOrders;
+  const total = orders.length;
+  const pending = orders.filter(o => o.status === 'pending').length;
+  const printing = orders.filter(o => o.status === 'printing').length;
+  const done = orders.filter(o => o.isPrinted || o.status === 'done' || o.status === 'delivered').length;
+  const revenue = orders.reduce((acc, o) => acc + (o.quotePrice ? Number(o.quotePrice) : 0), 0);
+
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statPending').textContent = pending;
+  document.getElementById('statPrinting').textContent = printing;
+  document.getElementById('statDone').textContent = done;
+  document.getElementById('statRevenue').textContent = revenue.toLocaleString('vi-VN') + ' đ';
+}
+
+function renderManagerClassSidebar() {
+  const listEl = document.getElementById('mgrClassList');
+  const totalCount = state.mgrOrders.length;
+  const totalDone = state.mgrOrders.filter(o => o.isPrinted).length;
+
+  let html = `
+    <div class="mgr-class-item ${state.mgrSelectedClassId === 'all' ? 'active' : ''}" onclick="selectManagerClass('all')">
+      <div>
+        <div class="mgr-class-name">📚 Tất cả các lớp</div>
+        <div class="mgr-class-meta">${totalCount} đơn • ${totalDone} đã in xong</div>
+      </div>
+    </div>
+  `;
+
+  for (const c of state.classes) {
+    const clsOrders = state.mgrOrders.filter(o => o.classId === c.id);
+    const doneCnt = clsOrders.filter(o => o.isPrinted).length;
+    html += `
+      <div class="mgr-class-item ${state.mgrSelectedClassId === c.id ? 'active' : ''}" onclick="selectManagerClass('${esc(c.id)}')">
+        <div style="min-width:0;flex:1;">
+          <div class="mgr-class-name">${esc(c.name)}</div>
+          <div class="mgr-class-meta">${clsOrders.length} đơn • ${doneCnt} xong</div>
+        </div>
+        <div class="mgr-class-actions" onclick="event.stopPropagation()">
+          <button class="icon-btn" title="Đổi tên lớp" onclick="openRenameClassModal('${esc(c.id)}')">✏️</button>
+          ${clsOrders.length === 0 ? `<button class="icon-btn" title="Xóa lớp trống" onclick="deleteClass('${esc(c.id)}')">🗑️</button>` : ''}
+        </div>
+      </div>
+    `;
+  }
+  listEl.innerHTML = html;
+
+  const currentCls = state.classes.find(c => c.id === state.mgrSelectedClassId);
+  document.getElementById('currentClassHeading').textContent = currentCls ? ('Lớp: ' + currentCls.name) : 'Tất cả các lớp';
+  document.getElementById('btnRenameCurrentClass').classList.toggle('hidden', !currentCls);
+}
+
+function selectManagerClass(clsId) {
+  state.mgrSelectedClassId = clsId;
+  state.bulkIds.clear();
+  updateBulkBar();
+  renderManagerClassSidebar();
+  renderManagerOrders();
+}
+
+function renderManagerOrders() {
+  const q = document.getElementById('mgrSearchInput').value.trim().toLowerCase();
+  const statusF = document.getElementById('mgrStatusFilter').value;
+  const tbody = document.getElementById('mgrOrdersTbody');
+
+  const filtered = state.mgrOrders.filter(o => {
+    if (state.mgrSelectedClassId !== 'all' && o.classId !== state.mgrSelectedClassId) return false;
+    if (statusF === 'unquoted' && o.quotePrice !== null && o.quotePrice !== undefined) return false;
+    else if (statusF !== 'all' && statusF !== 'unquoted' && o.status !== statusF) return false;
+    if (q) {
+      const hay = `${o.studentName} ${o.studentId} ${o.className} ${o.fileName}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state">Không có đơn in nào trong mục này.</div></td></tr>';
+    return;
+  }
+
+  const classOptions = (selectedId) => state.classes.map(c =>
+    `<option value="${esc(c.id)}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.name)}</option>`
+  ).join('');
+
+  tbody.innerHTML = filtered.map(o => {
+    const checked = state.bulkIds.has(o.id) ? 'checked' : '';
+    return `
+      <tr class="${o.isPrinted ? 'row-done' : ''}">
+        <td>
+          <input type="checkbox" ${checked} onchange="toggleBulkRow('${esc(o.id)}', this.checked)" />
+        </td>
+        <td>
+          <div><strong>${esc(o.studentName)}</strong></div>
+          <div class="muted-text">MSSV: <code>${esc(o.studentId)}</code></div>
+          <div style="margin-top:4px;">
+            <select class="status-mini-select" title="Chuyển lớp" onchange="changeOrderClass('${esc(o.id)}', this.value)">
+              ${classOptions(o.classId)}
+            </select>
+          </div>
+        </td>
+        <td>
+          <div><strong>${esc(o.fileName)}</strong></div>
+          <div class="muted-text">${formatTime(o.createdAt)}</div>
+          <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
+            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Mở Link Drive</a>
+            <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(o.driveLink)}')">📋 Copy</button>
+          </div>
+        </td>
+        <td>
+          <div>${esc(o.material || 'PLA')} ${o.color ? '• ' + esc(o.color) : ''}</div>
+          <div class="muted-text">SL: <strong>${o.quantity || 1}</strong></div>
+          ${o.customerNote ? `<div class="muted-text" style="max-width:180px;">📝 ${esc(o.customerNote)}</div>` : ''}
+        </td>
+        <td>
+          <div class="inline-quote-wrap">
+            <input type="number" class="inline-price-input" id="price_${esc(o.id)}" value="${o.quotePrice !== null && o.quotePrice !== undefined ? o.quotePrice : ''}" placeholder="Giá VNĐ" min="0" step="1000" />
+            <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh" onclick="saveInlinePrice('${esc(o.id)}')">💾</button>
+            <button type="button" class="btn btn-outline btn-xs" title="Báo giá kèm ghi chú" onclick="openQuoteModal('${esc(o.id)}')">💬</button>
+          </div>
+          ${o.quoteNote ? `<div class="muted-text" style="margin-top:3px;">${esc(o.quoteNote)}</div>` : ''}
+        </td>
+        <td>
+          <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
+            ${o.isPrinted ? '✓ Đã in xong' : '○ Tích đã in xong'}
+          </button>
+          <div style="margin-top:5px;">
+            <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
+              <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
+              <option value="printing" ${o.status === 'printing' ? 'selected' : ''}>Đang in</option>
+              <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>
+              <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Đã giao khách</option>
+            </select>
+          </div>
+        </td>
+        <td>
+          <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">🗑️ Xóa</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function togglePrinted(orderId, newVal) {
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isPrinted: newVal })
+    });
+    showToast(newVal ? 'Đã tích hoàn thành in!' : 'Đã bỏ tích hoàn thành.', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function changeOrderStatus(orderId, newStatus) {
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+    showToast('Đã cập nhật trạng thái!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function changeOrderClass(orderId, newClassId) {
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ classId: newClassId })
+    });
+    showToast('Đã chuyển đơn sang lớp mới!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function saveInlinePrice(orderId) {
+  const val = document.getElementById('price_' + orderId).value;
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quotePrice: val === '' ? null : Number(val) })
+    });
+    showToast('Đã lưu báo giá cho khách!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function openQuoteModal(orderId) {
+  const o = state.mgrOrders.find(x => x.id === orderId);
+  if (!o) return;
+  document.getElementById('quoteOrderId').value = o.id;
+  document.getElementById('quotePriceInput').value = (o.quotePrice !== null && o.quotePrice !== undefined) ? o.quotePrice : '';
+  document.getElementById('quoteNoteInput').value = o.quoteNote || '';
+  document.getElementById('quoteOrderSummary').innerHTML =
+    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)} • SL: ${o.quantity}`;
+  openModal('quoteModal');
+}
+
+function setQuickPrice(price) {
+  document.getElementById('quotePriceInput').value = price;
+}
+
+async function handleSaveQuote(e) {
+  e.preventDefault();
+  const id = document.getElementById('quoteOrderId').value;
+  const priceVal = document.getElementById('quotePriceInput').value;
+  const noteVal = document.getElementById('quoteNoteInput').value.trim();
+
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        quotePrice: priceVal === '' ? null : Number(priceVal),
+        quoteNote: noteVal
+      })
+    });
+    closeModal('quoteModal');
+    showToast('Đã gửi báo giá cho khách!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function deleteOrder(orderId) {
+  if (!confirm('Bạn chắc chắn muốn xóa đơn in này?')) return;
+  try {
+    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), { method: 'DELETE' });
+    showToast('Đã xóa đơn.', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// BULK SELECTION
+function toggleBulkRow(id, checked) {
+  if (checked) state.bulkIds.add(id);
+  else state.bulkIds.delete(id);
+  updateBulkBar();
+}
+
+function toggleSelectAll(checked) {
+  state.bulkIds.clear();
+  if (checked) {
+    for (const o of state.mgrOrders) {
+      if (state.mgrSelectedClassId === 'all' || o.classId === state.mgrSelectedClassId) {
+        state.bulkIds.add(o.id);
+      }
+    }
+  }
+  updateBulkBar();
+  renderManagerOrders();
+}
+
+function clearBulkSelection() {
+  state.bulkIds.clear();
+  document.getElementById('chkSelectAll').checked = false;
+  updateBulkBar();
+  renderManagerOrders();
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById('bulkBar');
+  document.getElementById('bulkCount').textContent = state.bulkIds.size;
+  bar.classList.toggle('hidden', state.bulkIds.size === 0);
+}
+
+async function runBulkAction(action) {
+  if (state.bulkIds.size === 0) return;
+  try {
+    await apiFetch('/api/admin/orders/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ids: Array.from(state.bulkIds) })
+    });
+    clearBulkSelection();
+    showToast('Đã cập nhật hàng loạt thành công!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// =========================================================
+// CLASS MANAGEMENT (CREATE, RENAME, MERGE)
+// =========================================================
+function openCreateClassModal() {
+  document.getElementById('classModalTitle').textContent = '➕ Thêm Lớp Mới';
+  document.getElementById('classModalId').value = '';
+  document.getElementById('classModalName').value = '';
+  document.getElementById('classModalDesc').value = '';
+  document.getElementById('classModalHint').classList.add('hidden');
+  openModal('classModal');
+}
+
+function openRenameClassModal(clsId) {
+  const cls = state.classes.find(c => c.id === clsId);
+  if (!cls) return;
+  document.getElementById('classModalTitle').textContent = '✏️ Đổi Tên Lớp';
+  document.getElementById('classModalId').value = cls.id;
+  document.getElementById('classModalName').value = cls.name;
+  document.getElementById('classModalDesc').value = cls.description || '';
+  document.getElementById('classModalHint').classList.remove('hidden');
+  openModal('classModal');
+}
+
+function renameSelectedClass() {
+  if (state.mgrSelectedClassId !== 'all') {
+    openRenameClassModal(state.mgrSelectedClassId);
+  }
+}
+
+async function handleClassModalSubmit(e) {
+  e.preventDefault();
+  const id = document.getElementById('classModalId').value;
+  const name = document.getElementById('classModalName').value.trim();
+  const description = document.getElementById('classModalDesc').value.trim();
+  if (!name) return;
+
+  try {
+    if (id) {
+      const res = await apiFetch('/api/admin/classes/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description })
+      });
+      if (res.merged && res.cls) state.mgrSelectedClassId = res.cls.id;
+      showToast(res.message || 'Đã đổi tên lớp!', 'success');
+    } else {
+      await apiFetch('/api/admin/classes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description })
+      });
+      showToast('Đã tạo lớp mới!', 'success');
+    }
+    closeModal('classModal');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function deleteClass(clsId) {
+  if (!confirm('Xóa lớp trống này?')) return;
+  try {
+    await apiFetch('/api/admin/classes/' + encodeURIComponent(clsId), { method: 'DELETE' });
+    if (state.mgrSelectedClassId === clsId) state.mgrSelectedClassId = 'all';
+    showToast('Đã xóa lớp.', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// =========================================================
+// TEAM / SHARE QUYỀN QUẢN LÝ
+// =========================================================
+async function handleCreateInvite(e) {
+  e.preventDefault();
+  const label = document.getElementById('inviteLabel').value.trim() || 'Đồng quản lý';
+  const role = document.getElementById('inviteRole').value;
+  try {
+    const data = await apiFetch('/api/admin/team/invite', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label, role })
+    });
+    const url = window.location.origin + '/?invite=' + data.invite.token;
+    document.getElementById('generatedInviteUrl').value = url;
+    document.getElementById('generatedInviteBox').classList.remove('hidden');
+    document.getElementById('inviteLabel').value = '';
+    showToast('Đã tạo link share quyền quản lý!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleCreateManager(e) {
+  e.preventDefault();
+  const name = document.getElementById('newMgrName').value.trim();
+  const username = document.getElementById('newMgrUsername').value.trim();
+  const password = document.getElementById('newMgrPassword').value;
+  const role = document.getElementById('newMgrRole').value;
+
+  try {
+    await apiFetch('/api/admin/team/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, username, password, role })
+    });
+    document.getElementById('newMgrName').value = '';
+    document.getElementById('newMgrUsername').value = '';
+    document.getElementById('newMgrPassword').value = '';
+    showToast(`Đã tạo tài khoản quản lý "${username}"!`, 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function renderTeamPanel() {
+  const invEl = document.getElementById('invitesList');
+  if (state.invites.length === 0) {
+    invEl.innerHTML = '<div class="muted-text">Chưa có link mời nào.</div>';
+  } else {
+    invEl.innerHTML = state.invites.map(i => {
+      const url = window.location.origin + '/?invite=' + i.token;
+      const used = !!i.usedBy;
+      return `
+        <div class="list-item-box">
+          <div>
+            <div><strong>${esc(i.label)}</strong> <span class="badge ${used ? 'badge-gray' : 'badge-green'}">${used ? 'Đã dùng bởi @' + esc(i.usedBy) : 'Đang chờ nhận'}</span></div>
+            <div class="muted-text">Tạo bởi ${esc(i.createdBy)} • ${formatTime(i.createdAt)}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            ${!used ? `<button class="btn btn-outline btn-xs" onclick="copyText('${esc(url)}')">Copy Link</button>` : ''}
+            <button class="btn btn-danger-outline btn-xs" onclick="revokeInvite('${esc(i.token)}')">Xóa</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const mgrEl = document.getElementById('managersList');
+  mgrEl.innerHTML = state.managers.map(m => {
+    const isSelf = state.session && m.id === state.session.managerId;
+    return `
+      <div class="list-item-box">
+        <div>
+          <div>
+            <strong>${esc(m.name)}</strong> (<code>@${esc(m.username)}</code>)
+            <span class="badge ${m.role === 'owner' ? 'badge-purple' : 'badge-blue'}">${m.role === 'owner' ? 'Chủ xưởng' : 'Đồng quản lý'}</span>
+            ${!m.active ? '<span class="badge badge-gray">Đã khóa</span>' : ''}
+          </div>
+          <div class="muted-text">Tạo bởi: ${esc(m.createdBy || 'system')}</div>
+        </div>
+        ${!isSelf ? `
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-outline btn-xs" onclick="toggleManagerActive('${esc(m.id)}', ${!m.active})">${m.active ? 'Tạm khóa' : 'Mở khóa'}</button>
+            <button class="btn btn-danger-outline btn-xs" onclick="deleteManager('${esc(m.id)}')">Thu hồi</button>
+          </div>
+        ` : '<span class="muted-text">(Bạn)</span>'}
+      </div>
+    `;
+  }).join('');
+}
+
+async function revokeInvite(token) {
+  try {
+    await apiFetch('/api/admin/team/invites/' + encodeURIComponent(token), { method: 'DELETE' });
+    showToast('Đã xóa link mời.');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function toggleManagerActive(id, active) {
+  try {
+    await apiFetch('/api/admin/team/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active })
+    });
+    showToast(active ? 'Đã mở khóa tài khoản!' : 'Đã tạm khóa tài khoản.');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function deleteManager(id) {
+  if (!confirm('Thu hồi quyền và xóa tài khoản quản lý này?')) return;
+  try {
+    await apiFetch('/api/admin/team/' + encodeURIComponent(id), { method: 'DELETE' });
+    showToast('Đã thu hồi quyền quản lý.');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// =========================================================
+// SETTINGS & PASSWORD
+// =========================================================
+function populateSettingsForm() {
+  document.getElementById('shareOriginUrl').value = window.location.origin;
+  const box = document.getElementById('storageStatusBox');
+  if (state.cloudMode) {
+    box.innerHTML = '✅ <strong>Đang kết nối Supabase Cloud:</strong> Mọi đơn hàng, báo giá, danh sách lớp và tài khoản quản lý được lưu vĩnh viễn trên đám mây 24/24.';
+  } else {
+    box.innerHTML = 'ℹ️ <strong>Chế độ JSON cục bộ:</strong> Để chạy 24/24 miễn phí trên Vercel, hãy cấu hình biến môi trường <code>SUPABASE_URL</code> và <code>SUPABASE_SERVICE_ROLE_KEY</code> theo hướng dẫn trong <code>DEPLOY.md</code>.';
+  }
+
+  document.getElementById('setCompanyName').value = state.settings.companyName || '';
+  document.getElementById('setAnnouncement').value = state.settings.announcement || '';
+  document.getElementById('setMaterials').value = state.settings.defaultMaterials || '';
+}
+
+async function handleSaveSettings(e) {
+  e.preventDefault();
+  try {
+    const data = await apiFetch('/api/admin/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        companyName: document.getElementById('setCompanyName').value.trim(),
+        announcement: document.getElementById('setAnnouncement').value.trim(),
+        defaultMaterials: document.getElementById('setMaterials').value.trim()
+      })
+    });
+    state.settings = data.settings;
+    applySettingsUI();
+    showToast('Đã lưu cài đặt!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function handleChangePassword(e) {
+  e.preventDefault();
+  const oldPassword = document.getElementById('oldPass').value;
+  const newPassword = document.getElementById('newPass').value;
+  try {
+    await apiFetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ oldPassword, newPassword })
+    });
+    document.getElementById('oldPass').value = '';
+    document.getElementById('newPass').value = '';
+    showToast('Đã đổi mật khẩu thành công!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
