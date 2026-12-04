@@ -182,18 +182,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderDriveLinkRows();
   bindEvents();
   initGsapAnimations();
-  await refreshPublicData();
   applySavedStudentToForm();
+  const hadCache = hydratePublicCache();
 
   const params = new URLSearchParams(window.location.search);
   const inviteToken = params.get('invite');
-  if (inviteToken) {
-    await checkInviteToken(inviteToken);
-  }
 
-  if (state.token) {
-    await checkExistingSession();
-  }
+  const startupTasks = [refreshPublicData(hadCache)];
+  if (state.token) startupTasks.push(checkExistingSession());
+  if (inviteToken) startupTasks.push(checkInviteToken(inviteToken));
+  await Promise.all(startupTasks);
 
   setInterval(() => {
     if (state.view === 'customer') refreshPublicData(true);
@@ -380,6 +378,36 @@ function renderDriveLinkRows() {
 // =========================================================
 // CUSTOMER FLOW
 // =========================================================
+function renderPublicState(animateCards) {
+  applySettingsUI();
+  renderClassDatalist();
+  renderCustomerClassTabs();
+  renderSavedStudentBanner();
+  renderCustomerOrders(animateCards);
+
+  const pendingCount = state.publicOrders.filter(o => !o.isPrinted && o.status !== 'delivered').length;
+  const badge = document.getElementById('navPendingBadge');
+  badge.textContent = pendingCount;
+  badge.classList.toggle('hidden', pendingCount === 0);
+}
+
+function hydratePublicCache() {
+  try {
+    const raw = localStorage.getItem('p3d_public_cache');
+    if (!raw) return false;
+    const cached = JSON.parse(raw);
+    const sid = state.savedStudent && state.savedStudent.studentId ? state.savedStudent.studentId.trim().toLowerCase() : '';
+    if (String(cached.studentId || '').toLowerCase() !== sid) return false;
+    state.settings = { ...state.settings, ...(cached.settings || {}) };
+    state.classes = Array.isArray(cached.classes) ? cached.classes : [];
+    state.publicOrders = Array.isArray(cached.orders) ? cached.orders : [];
+    renderPublicState(true);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function refreshPublicData(silent = false) {
   try {
     const sid = state.savedStudent && state.savedStudent.studentId ? state.savedStudent.studentId.trim() : '';
@@ -389,16 +417,16 @@ async function refreshPublicData(silent = false) {
     state.classes = data.classes || [];
     state.publicOrders = data.orders || [];
 
-    applySettingsUI();
-    renderClassDatalist();
-    renderCustomerClassTabs();
-    renderSavedStudentBanner();
-    renderCustomerOrders(!silent);
+    try {
+      localStorage.setItem('p3d_public_cache', JSON.stringify({
+        studentId: sid.toLowerCase(),
+        settings: data.settings || {},
+        classes: state.classes,
+        orders: state.publicOrders
+      }));
+    } catch {}
 
-    const pendingCount = state.publicOrders.filter(o => !o.isPrinted && o.status !== 'delivered').length;
-    const badge = document.getElementById('navPendingBadge');
-    badge.textContent = pendingCount;
-    badge.classList.toggle('hidden', pendingCount === 0);
+    renderPublicState(!silent);
   } catch (err) {
     if (!silent) showToast('Không tải được dữ liệu: ' + err.message, 'error');
   }
@@ -491,6 +519,7 @@ function filterCustomerBySaved() {
 
 async function clearSavedStudent() {
   localStorage.removeItem('p3d_student');
+  localStorage.removeItem('p3d_public_cache');
   state.savedStudent = null;
   document.getElementById('custSearchInput').value = '';
   await refreshPublicData(false);
