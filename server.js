@@ -4,5 +4,5 @@ const PORT = Number(process.env.PORT) || 8090;
 const app = createApp();
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`3D Print Studio Server running on port ${PORT}`);
+  console.log(`Xưởng in 3D FPOLY Server running on port ${PORT}`);
 });

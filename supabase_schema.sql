@@ -2,7 +2,7 @@
 
 CREATE TABLE IF NOT EXISTS app_settings (
   id INTEGER PRIMARY KEY DEFAULT 1,
-  company_name TEXT NOT NULL DEFAULT '3D Print Studio',
+  company_name TEXT NOT NULL DEFAULT 'Xưởng in 3D FPOLY',
   announcement TEXT NOT NULL DEFAULT 'Chào mừng! Vui lòng nhập đúng Họ tên, Lớp, MSSV và dán Link Google Drive chứa file in 3D của bạn.',
   default_materials TEXT NOT NULL DEFAULT 'PLA,PETG,ABS,Resin,TPU',
   bank_code TEXT NOT NULL DEFAULT '',
@@ -118,7 +118,7 @@ ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS commission_rate NUMERIC NUL
 INSERT INTO app_settings (id, company_name, announcement, default_materials)
 VALUES (
   1,
-  '3D Print Studio',
+  'Xưởng in 3D FPOLY',
   'Chào mừng! Nhập Họ tên, Lớp, MSSV và gửi Link Google Drive (nhớ bật quyền "Bất kỳ ai có đường liên kết đều có thể xem").',
   'PLA,PETG,ABS,Resin,TPU'
 )
