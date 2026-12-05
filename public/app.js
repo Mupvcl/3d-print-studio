@@ -377,6 +377,18 @@ function formatTime(iso) {
   }
 }
 
+function toggleOrderNoteClamp(el) {
+  const textEl = el && el.querySelector('.order-note-text');
+  if (textEl) textEl.classList.toggle('is-clamped');
+}
+
+function renderCustomerNoteHtml(note) {
+  const clean = String(note || '').trim();
+  if (!clean) return '';
+  const isLong = clean.length > 90;
+  return `<div class="order-note-box${isLong ? ' is-expandable' : ''}"${isLong ? ' title="Bấm để xem toàn bộ ghi chú" onclick="toggleOrderNoteClamp(this)"' : ''}><span class="order-note-label">Ghi chú:</span><span class="order-note-text${isLong ? ' is-clamped' : ''}">${esc(clean)}</span></div>`;
+}
+
 function statusBadgeHtml(order) {
   if (order.status === 'error') return '<span class="badge badge-red">File lỗi</span>';
   if (order.status === 'delivered') return '<span class="badge badge-purple">Đã giao</span>';
@@ -474,10 +486,38 @@ function copyInputValue(inputId) {
   });
 }
 
-function copyText(text) {
-  navigator.clipboard.writeText(text).then(() => {
-    showToast('Đã copy!', 'success');
-  });
+function syncCopyFallback(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = String(text || '');
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function copyText(text, customMsg = 'Đã copy!') {
+  const val = String(text || '');
+  const synced = syncCopyFallback(val);
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(val).then(() => {
+      showToast(customMsg, 'success');
+    }).catch(() => {
+      if (synced) showToast(customMsg, 'success');
+      else showToast('Không thể copy tự động, vui lòng copy tay.', 'error');
+    });
+  } else if (synced) {
+    showToast(customMsg, 'success');
+  }
 }
 
 // =========================================================
@@ -909,7 +949,7 @@ function renderCustomerOrders(animate = true) {
           <div class="cust-order-sub">
             ${esc(o.material || 'PLA')}${o.color ? ' • ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • ${formatTime(o.createdAt)}
           </div>
-          ${isMine && o.customerNote ? `<div class="cust-order-sub">Ghi chú: ${esc(o.customerNote)}</div>` : ''}
+          ${isMine ? renderCustomerNoteHtml(o.customerNote) : ''}
           ${isErr && isMine ? `
             <div class="error-callout">
               <div><strong>Lỗi:</strong> ${esc(o.errorReason || 'File cần chỉnh sửa lại')}</div>
@@ -1545,7 +1585,7 @@ function renderManagerOrders() {
   ).join('');
 
   const mgrOptions = (selectedMgrId) => {
-    let opts = `<option value="">-- Chưa gán --</option>`;
+    let opts = `<option value="">Chưa gán</option>`;
     for (const m of state.managers) {
       opts += `<option value="${esc(m.id)}" ${m.id === selectedMgrId ? 'selected' : ''}>${esc(m.name)}</option>`;
     }
@@ -1572,7 +1612,7 @@ function renderManagerOrders() {
             </select>
           </div>
         </td>
-        <td>
+        <td class="col-file-drive">
           <div>
             ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in theo lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span> ` : ''}
             <strong>${esc(o.fileName)}</strong>
@@ -1581,15 +1621,15 @@ function renderManagerOrders() {
           <div class="muted-text">${formatTime(o.createdAt)}</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">Tải file</button>
-            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">Drive</a>
+            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer" onclick="copyOrderStudentTag('${esc(o.id)}', true)" title="Mở Google Drive và tự động copy HoTen_MSSV_Lop">Drive</a>
             <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy không dấu, không cách, kèm lớp">Copy Tên+MSSV+Lớp</button>
           </div>
+          ${renderCustomerNoteHtml(o.customerNote)}
           ${isErr && o.errorReason ? `<div class="error-callout">${esc(o.errorReason)}</div>` : ''}
         </td>
-        <td>
-          <div>${esc(o.material || 'PLA')} ${o.color ? '• ' + esc(o.color) : ''}</div>
-          <div class="muted-text">SL: <strong>${o.quantity || 1}</strong></div>
-          ${o.customerNote ? `<div class="muted-text" style="max-width:180px;">Ghi chú: ${esc(o.customerNote)}</div>` : ''}
+        <td class="col-specs">
+          <div><strong>${esc(o.material || 'PLA')}</strong>${o.color ? ' • ' + esc(o.color) : ''}</div>
+          <div class="muted-text" style="margin-top:2px;">SL: <strong>${o.quantity || 1}</strong></div>
         </td>
         <td>
           <div class="inline-quote-wrap">
@@ -1633,7 +1673,7 @@ function renderManagerOrders() {
             ${o.commissionPaid ? '<span class="badge badge-green">Đã trả hoa hồng</span>' : ''}
           </div>
         </td>
-        <td>
+        <td class="col-actions">
           <div style="display:flex;flex-direction:column;gap:5px;">
             <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">Báo lỗi</button>
             ${isErr ? `<button type="button" class="btn btn-primary btn-xs" onclick="openErrorModal('${esc(o.id)}')">Mail lỗi</button>` : ''}
@@ -1665,10 +1705,12 @@ function buildCompactOrderTag(o) {
   ].filter(Boolean).join('_');
 }
 
-function copyOrderStudentTag(orderId) {
+function copyOrderStudentTag(orderId, fromDrive = false) {
   const o = state.mgrOrders.find(x => x.id === orderId);
   if (!o) return;
-  copyText(buildCompactOrderTag(o));
+  const tag = buildCompactOrderTag(o);
+  if (!tag) return;
+  copyText(tag, fromDrive ? `Đã mở Drive & copy: ${tag}` : `Đã copy: ${tag}`);
 }
 
 async function downloadRenamedOrder(orderId, btnEl) {
