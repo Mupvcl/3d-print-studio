@@ -206,6 +206,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const deepMssv = (params.get('mssv') || '').trim();
   const deepOrderId = (params.get('order') || '').trim();
   const deepPay = params.get('pay') === '1';
+  const deepResubmit = params.get('resubmit') === '1';
 
   if (deepMssv) {
     const sameSaved = state.savedStudent && String(state.savedStudent.studentId || '').trim().toLowerCase() === deepMssv.toLowerCase();
@@ -226,9 +227,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (inviteToken) startupTasks.push(checkInviteToken(inviteToken));
   await Promise.all(startupTasks);
 
-  if (deepOrderId || deepPay) {
+  if (deepOrderId || deepPay || deepResubmit) {
     const targetOrder = state.publicOrders.find(o => o.id === deepOrderId)
-      || (deepPay ? state.publicOrders.find(o => Number(o.quotePrice || 0) > 0 && !o.isPaid) : null);
+      || (deepPay ? state.publicOrders.find(o => Number(o.quotePrice || 0) > 0 && !o.isPaid) : null)
+      || (deepResubmit ? state.publicOrders.find(o => o.status === 'error') : null);
     if (targetOrder) {
       const cardEl = document.querySelector(`.cust-order-card[data-order-id="${targetOrder.id}"]`);
       if (cardEl && typeof cardEl.scrollIntoView === 'function') {
@@ -236,6 +238,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       if (deepPay && Number(targetOrder.quotePrice || 0) > 0) {
         openQrPayModal(targetOrder.id);
+      } else if ((deepResubmit || targetOrder.status === 'error') && targetOrder.status === 'error') {
+        openResubmitModal(targetOrder.id);
       }
     }
     const sidForUrl = deepMssv || (state.savedStudent && state.savedStudent.studentId) || '';
@@ -872,11 +876,12 @@ function openResubmitModal(orderId) {
   document.getElementById('resubmitErrorBanner').innerHTML =
     `<strong>⚠️ Lỗi xưởng báo cho "${esc(o.fileName)}":</strong><br/>${esc(o.errorReason || 'Vui lòng sửa lại file và gửi link mới')}`;
   document.getElementById('resubmitStudentId').value =
-    (state.savedStudent && state.savedStudent.studentId) ? state.savedStudent.studentId : '';
+    (state.savedStudent && state.savedStudent.studentId) ? state.savedStudent.studentId : (o.studentId || '');
   document.getElementById('resubmitFileName').value = o.fileName || '';
   document.getElementById('resubmitDriveLink').value = '';
   document.getElementById('resubmitNote').value = '';
   openModal('resubmitModal');
+  setTimeout(() => document.getElementById('resubmitDriveLink')?.focus(), 160);
 }
 
 async function handleResubmitSubmit(e) {
@@ -1648,25 +1653,26 @@ function buildComposeLinks(to, subject, body) {
   return { to: cleanTo, subject, body, gmailUrl, mailtoUrl };
 }
 
-function buildOrderDeepLink(order, autoPay = false) {
+function buildOrderDeepLink(order, action = '') {
   const url = new URL(window.location.origin + '/');
   if (order && order.studentId) url.searchParams.set('mssv', order.studentId);
   if (order && order.id) url.searchParams.set('order', order.id);
-  if (autoPay) url.searchParams.set('pay', '1');
+  if (action === true || action === 'pay') url.searchParams.set('pay', '1');
+  else if (action === 'resubmit') url.searchParams.set('resubmit', '1');
   return url.toString();
 }
 
 function buildErrorMailContent(order, reason) {
   const studio = state.settings.companyName || 'Xưởng in 3D FPOLY';
   const subject = `[${studio}] File in 3D "${order.fileName}" bị lỗi - Lớp ${order.className}`;
-  const orderLink = buildOrderDeepLink(order, false);
+  const orderLink = buildOrderDeepLink(order, 'resubmit');
   const body = [
     `Chào ${order.studentName} (${order.studentId}),`,
     ``,
     `File "${order.fileName}" (Lớp ${order.className}) bạn gửi tới ${studio} hiện gặp lỗi kỹ thuật nên chưa thể in:`,
     `- Lý do lỗi: ${reason}`,
     ``,
-    `Bạn vui lòng chỉnh sửa lại file (hoặc bật quyền xem công khai Google Drive), sau đó bấm thẳng vào link bên dưới để mở đúng đơn của bạn và bấm "Gửi lại link mới":`,
+    `Bạn vui lòng chỉnh sửa lại file (hoặc bật quyền xem công khai Google Drive), sau đó bấm thẳng vào link bên dưới để đến đúng đơn của bạn và hiện sẵn ô cập nhật Link Google Drive mới:`,
     orderLink,
     ``,
     `Trân trọng,`,
@@ -1680,7 +1686,7 @@ function buildDoneMailContent(order) {
   const subject = `[${studio}] Bản in "${order.fileName}" đã in xong - Lớp ${order.className}`;
   const price = Number(order.quotePrice || 0);
   const shouldAutoPay = price > 0 && !order.isPaid;
-  const orderLink = buildOrderDeepLink(order, shouldAutoPay);
+  const orderLink = buildOrderDeepLink(order, shouldAutoPay ? 'pay' : '');
   const lines = [
     `Chào ${order.studentName} (${order.studentId}),`,
     ``,
