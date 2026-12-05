@@ -824,7 +824,7 @@ function isOrderCompleted(o) {
 }
 
 function isOrderActiveInQueue(o) {
-  return Boolean(o) && !isOrderCompleted(o) && o.status !== 'error';
+  return Boolean(o) && !isOrderCompleted(o) && o.status !== 'error' && o.status !== 'on_bed' && o.status !== 'printing';
 }
 
 function orderTimestampMs(o) {
@@ -860,7 +860,12 @@ function buildClassQueueMap(orders) {
 
 function sortOrdersByQueueMode(list, mode, singleClassView) {
   if (mode !== 'fifo_class') return [...list];
-  const tierOf = (o) => (isOrderActiveInQueue(o) ? 0 : (o.status === 'error' ? 1 : 2));
+  const tierOf = (o) => {
+    if (isOrderActiveInQueue(o)) return 0;
+    if (o.status === 'on_bed' || o.status === 'printing') return 1;
+    if (o.status === 'error') return 2;
+    return 3;
+  };
   return [...list].sort((a, b) => {
     const ta = tierOf(a);
     const tb = tierOf(b);
@@ -872,7 +877,7 @@ function sortOrdersByQueueMode(list, mode, singleClassView) {
       }
       return orderTimestampMs(a) - orderTimestampMs(b);
     }
-    if (ta === 1) {
+    if (ta === 1 || ta === 2) {
       return orderTimestampMs(a) - orderTimestampMs(b);
     }
     return orderTimestampMs(b) - orderTimestampMs(a);
