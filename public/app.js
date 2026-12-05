@@ -1752,20 +1752,36 @@ function copyDoneMailBody() {
 function showErrorMailBox(order, reason) {
   const sec = document.getElementById('errorMailSection');
   if (!sec || !order) return;
-  const info = buildErrorMailContent(order, reason);
+  const cleanReason = String(reason || '').trim() || '(Chưa nhập nội dung lỗi)';
+  const info = buildErrorMailContent(order, cleanReason);
   lastErrorMailText = `Người nhận: ${info.to || '(Chưa có email)'}\nTiêu đề: ${info.subject}\n\n${info.body}`;
 
   const preview = document.getElementById('errorMailPreview');
   preview.innerHTML = info.to
-    ? `<strong>✉️ Sẵn sàng gửi mail báo lỗi tới:</strong> <code>${esc(info.to)}</code><br/><span class="muted-text">Bấm nút bên dưới để mở Gmail đã điền sẵn lý do lỗi &amp; link gửi lại file.</span>`
-    : `<strong>⚠️ Đơn này chưa có Email khách</strong> (đơn tạo trước khi bật ô Email). Bạn vẫn có thể bấm nút bên dưới để mở Gmail rồi tự điền địa chỉ nhận.`;
+    ? `<strong>✉️ Mail báo lỗi gửi tới:</strong> <code>${esc(info.to)}</code><br/><span class="muted-text">Bấm <strong>"Lưu &amp; Mở Gmail"</strong> để vừa lưu báo lỗi, vừa mở mail điền sẵn lý do + link cập nhật file, rồi tự đóng cửa sổ này.</span>`
+    : `<strong>⚠️ Đơn này chưa có Email khách</strong>. Bạn vẫn có thể bấm <strong>"Lưu &amp; Mở Gmail"</strong> rồi tự điền địa chỉ nhận.`;
 
   document.getElementById('btnOpenGmailError').href = info.gmailUrl;
   document.getElementById('btnOpenMailtoError').href = info.mailtoUrl;
   sec.classList.remove('hidden');
 }
 
+function syncErrorMailPreview() {
+  const id = document.getElementById('errorOrderId')?.value;
+  const o = state.mgrOrders.find(x => x.id === id);
+  if (!o) return;
+  const reason = document.getElementById('errorReasonInput')?.value || '';
+  showErrorMailBox(o, reason);
+}
+
 function copyErrorMailBody() {
+  const reason = document.getElementById('errorReasonInput')?.value.trim();
+  if (!reason) {
+    showToast('Vui lòng nhập hoặc chọn nội dung báo lỗi trước!', 'error');
+    document.getElementById('errorReasonInput')?.focus();
+    return;
+  }
+  syncErrorMailPreview();
   if (!lastErrorMailText) return;
   copyText(lastErrorMailText);
 }
@@ -1777,17 +1793,46 @@ function openErrorModal(orderId) {
   document.getElementById('errorOrderSummary').innerHTML =
     `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)}${o.customerEmail ? ` • ✉️ ${esc(o.customerEmail)}` : ''}`;
   document.getElementById('errorReasonInput').value = o.errorReason || '';
-  const sec = document.getElementById('errorMailSection');
-  if (o.status === 'error' && o.errorReason) {
-    showErrorMailBox(o, o.errorReason);
-  } else if (sec) {
-    sec.classList.add('hidden');
-  }
+  showErrorMailBox(o, o.errorReason || '');
   openModal('errorModal');
 }
 
 function pickErrorReason(text) {
   document.getElementById('errorReasonInput').value = text;
+  syncErrorMailPreview();
+}
+
+async function persistErrorReport(id, errorReason) {
+  await apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'error', errorReason })
+  });
+}
+
+function handleErrorMailClick(e, channelLabel) {
+  const id = document.getElementById('errorOrderId')?.value;
+  const errorReason = document.getElementById('errorReasonInput')?.value.trim();
+  if (!errorReason) {
+    if (e) e.preventDefault();
+    showToast('Vui lòng nhập hoặc chọn nội dung báo lỗi trước khi gửi mail!', 'error');
+    document.getElementById('errorReasonInput')?.focus();
+    return false;
+  }
+  syncErrorMailPreview();
+  setTimeout(() => closeModal('errorModal'), 120);
+
+  const existing = state.mgrOrders.find(x => x.id === id);
+  const needsSave = !existing || existing.status !== 'error' || (existing.errorReason || '').trim() !== errorReason;
+  if (needsSave && id) {
+    persistErrorReport(id, errorReason)
+      .then(() => {
+        showToast(`Đã lưu báo lỗi & mở ${channelLabel} cho khách!`, 'success');
+        return loadManagerDashboard();
+      })
+      .catch((err) => showToast(err.message, 'error'));
+  }
+  return true;
 }
 
 async function handleSaveErrorReport(e) {
@@ -1797,13 +1842,9 @@ async function handleSaveErrorReport(e) {
   if (!errorReason) return;
 
   try {
-    await apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'error', errorReason })
-    });
+    await persistErrorReport(id, errorReason);
     closeModal('errorModal');
-    showToast('Đã lưu báo lỗi! Bấm "✉️ Mail lỗi" trên đơn nếu cần gửi email cho khách.', 'success');
+    showToast('Đã lưu báo lỗi! Bấm "✉️ Mail lỗi" trên đơn nếu cần gửi email sau.', 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');

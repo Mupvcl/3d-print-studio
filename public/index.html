@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261205g" />
+  <link rel="stylesheet" href="/style.css?v=20261205h" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -789,21 +789,21 @@
         </div>
         <div class="form-group">
           <label for="errorReasonInput">Nội dung báo lỗi gửi khách <span class="req">*</span></label>
-          <textarea id="errorReasonInput" rows="3" required placeholder="Nhập rõ lỗi để khách biết cách sửa và up lại link..."></textarea>
+          <textarea id="errorReasonInput" rows="3" required placeholder="Nhập rõ lỗi để khách biết cách sửa và up lại link..." oninput="syncErrorMailPreview()"></textarea>
+        </div>
+        <div id="errorMailSection" style="padding-top:10px;border-top:1px solid var(--border);">
+          <div class="info-callout" id="errorMailPreview" style="margin-bottom:10px;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a id="btnOpenGmailError" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" onclick="return handleErrorMailClick(event, 'Gmail')">✉️ Lưu &amp; Mở Gmail</a>
+            <a id="btnOpenMailtoError" class="btn btn-outline btn-sm" href="#" onclick="return handleErrorMailClick(event, 'App Mail')">📧 Mở App Mail</a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyErrorMailBody()">📋 Copy Nội Dung</button>
+          </div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal('errorModal')">Đóng</button>
-          <button type="submit" class="btn btn-danger">Lưu Báo Lỗi</button>
+          <button type="submit" class="btn btn-danger">💾 Chỉ Lưu Báo Lỗi</button>
         </div>
       </form>
-      <div id="errorMailSection" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
-        <div class="info-callout" id="errorMailPreview" style="margin-bottom:10px;"></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a id="btnOpenGmailError" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" onclick="setTimeout(() => closeModal('errorModal'), 120)">✉️ Mở Gmail Gửi Ngay</a>
-          <a id="btnOpenMailtoError" class="btn btn-outline btn-sm" href="#" onclick="setTimeout(() => closeModal('errorModal'), 120)">📧 Mở App Mail</a>
-          <button type="button" class="btn btn-outline btn-sm" onclick="copyErrorMailBody()">📋 Copy Nội Dung</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -1014,6 +1014,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261205g"></script>
+  <script defer src="/app.js?v=20261205h"></script>
 </body>
 </html>
