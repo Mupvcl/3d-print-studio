@@ -22,6 +22,7 @@ const state = {
   mgrOrders: [],
   managers: [],
   invites: [],
+  expenses: [],
   cloudMode: false,
   custSelectedClassId: 'all',
   mgrSelectedClassId: 'all',
@@ -213,6 +214,7 @@ function bindEvents() {
   document.getElementById('mgrBankForm').addEventListener('submit', handleSaveMgrBank);
   document.getElementById('settingsForm').addEventListener('submit', handleSaveSettings);
   document.getElementById('changePassForm').addEventListener('submit', handleChangePassword);
+  document.getElementById('expenseForm')?.addEventListener('submit', handleAddExpense);
 }
 
 // =========================================================
@@ -298,18 +300,29 @@ function switchManagerSubtab(subtab) {
   state.mgrSubtab = subtab;
   document.getElementById('mgrPanelOrders').classList.toggle('hidden', subtab !== 'orders');
   document.getElementById('mgrPanelCommission').classList.toggle('hidden', subtab !== 'commission');
+  document.getElementById('mgrPanelFinance')?.classList.toggle('hidden', subtab !== 'finance');
   document.getElementById('mgrPanelTeam').classList.toggle('hidden', subtab !== 'team');
   document.getElementById('mgrPanelSettings').classList.toggle('hidden', subtab !== 'settings');
 
   document.getElementById('subtabOrders').classList.toggle('active', subtab === 'orders');
   document.getElementById('subtabCommission').classList.toggle('active', subtab === 'commission');
+  document.getElementById('subtabFinance')?.classList.toggle('active', subtab === 'finance');
   document.getElementById('subtabTeam').classList.toggle('active', subtab === 'team');
   document.getElementById('subtabSettings').classList.toggle('active', subtab === 'settings');
 
   if (subtab === 'settings') populateSettingsForm();
   if (subtab === 'commission') renderCommissionPanel();
+  if (subtab === 'finance') renderFinancePanel();
   if (hasGsap()) {
-    const activePanel = subtab === 'orders' ? '#mgrPanelOrders' : subtab === 'commission' ? '#mgrPanelCommission' : subtab === 'team' ? '#mgrPanelTeam' : '#mgrPanelSettings';
+    const activePanel = subtab === 'orders'
+      ? '#mgrPanelOrders'
+      : subtab === 'commission'
+        ? '#mgrPanelCommission'
+        : subtab === 'finance'
+          ? '#mgrPanelFinance'
+          : subtab === 'team'
+            ? '#mgrPanelTeam'
+            : '#mgrPanelSettings';
     gsap.from(`${activePanel} .card`, { y: 18, opacity: 0, duration: 0.35, stagger: 0.06, ease: 'power2.out', clearProps: 'transform,opacity' });
     setTimeout(() => ScrollTrigger.refresh(), 60);
   }
@@ -838,6 +851,9 @@ function showManagerDashboardUI() {
   document.getElementById('subtabTeam').classList.toggle('hidden', !isOwner);
   document.getElementById('ownerBankPricingSection')?.classList.toggle('hidden', !isOwner);
   document.getElementById('ownerCompanySection')?.classList.toggle('hidden', !isOwner);
+  document.getElementById('ownerExpenseFormWrap')?.classList.toggle('hidden', !isOwner);
+  document.getElementById('managerExpenseNotice')?.classList.toggle('hidden', isOwner);
+  document.getElementById('finExpenseActCol')?.classList.toggle('hidden', !isOwner);
   document.querySelectorAll('#bulkBar button[onclick*="mark_paid"], #bulkBar button[onclick*="settle_commission"]').forEach(btn => {
     btn.classList.toggle('hidden', !isOwner);
   });
@@ -913,6 +929,7 @@ async function loadManagerDashboard(animate = false) {
     state.mgrOrders = data.orders || [];
     state.managers = data.managers || [];
     state.invites = data.invites || [];
+    state.expenses = data.expenses || [];
     state.cloudMode = Boolean(data.cloudMode);
 
     showManagerDashboardUI();
@@ -920,6 +937,7 @@ async function loadManagerDashboard(animate = false) {
     renderManagerClassSidebar();
     renderManagerOrders();
     renderCommissionPanel();
+    renderFinancePanel();
     renderTeamPanel();
     applySettingsUI();
     if (animate) animateManagerEntrance();
@@ -935,13 +953,13 @@ function renderManagerStats() {
   const pending = orders.filter(o => o.status === 'pending' || o.status === 'printing').length;
   const errCnt = orders.filter(o => o.status === 'error').length;
   const done = orders.filter(o => o.isPrinted || o.status === 'done' || o.status === 'delivered').length;
-  const revenue = orders.reduce((acc, o) => acc + (o.quotePrice ? Number(o.quotePrice) : 0), 0);
+  const paidRevenue = orders.reduce((acc, o) => acc + (o.isPaid && o.quotePrice ? Number(o.quotePrice) : 0), 0);
 
   document.getElementById('statTotal').textContent = total;
   document.getElementById('statPending').textContent = pending;
   document.getElementById('statError').textContent = errCnt;
   document.getElementById('statDone').textContent = done;
-  document.getElementById('statRevenue').textContent = revenue.toLocaleString('vi-VN') + ' đ';
+  document.getElementById('statRevenue').textContent = paidRevenue.toLocaleString('vi-VN') + ' đ';
 }
 
 function renderManagerClassSidebar() {
@@ -1026,6 +1044,7 @@ function renderManagerOrders() {
   tbody.innerHTML = filtered.map(o => {
     const checked = state.bulkIds.has(o.id) ? 'checked' : '';
     const isErr = o.status === 'error';
+    const hasQuote = o.quotePrice !== null && o.quotePrice !== undefined && o.quotePrice !== '';
     return `
       <tr class="${isErr ? 'row-error' : (o.isPrinted ? 'row-done' : '')}">
         <td>
@@ -1070,8 +1089,8 @@ function renderManagerOrders() {
         </td>
         <td>
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
-            <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
-              ${o.isPrinted ? '✓ Đã in xong' : '○ Tích đã in xong'}
+            <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" ${(!hasQuote && !o.isPrinted) ? 'style="opacity:0.65;" title="Cần báo giá trước khi tích đã in xong"' : ''} onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
+              ${o.isPrinted ? '✓ Đã in xong' : (hasQuote ? '○ Tích đã in xong' : '🔒 Báo giá trước')}
             </button>
             ${isOwnerSession() ? `
               <select class="status-mini-select" title="Trạng thái thanh toán của khách (tiền mặt vẫn tính hoa hồng 30%)" onchange="changeOrderPaymentMethod('${esc(o.id)}', this.value)">
@@ -1169,7 +1188,25 @@ async function downloadRenamedOrder(orderId, btnEl) {
   }
 }
 
+function hasOrderQuote(order) {
+  return Boolean(order && order.quotePrice !== null && order.quotePrice !== undefined && order.quotePrice !== '');
+}
+
+function focusOrderPriceInput(orderId) {
+  const input = document.getElementById('price_' + orderId);
+  if (input) {
+    input.focus();
+    input.select();
+  }
+}
+
 async function togglePrinted(orderId, newVal) {
+  const order = state.mgrOrders.find(x => x.id === orderId);
+  if (newVal && !hasOrderQuote(order)) {
+    showToast('Vui lòng báo giá cho đơn hàng trước khi tích đã in xong!', 'error');
+    focusOrderPriceInput(orderId);
+    return;
+  }
   try {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
@@ -1212,6 +1249,13 @@ async function changeOrderStatus(orderId, newStatus) {
     openErrorModal(orderId);
     return;
   }
+  const order = state.mgrOrders.find(x => x.id === orderId);
+  if ((newStatus === 'done' || newStatus === 'delivered') && !hasOrderQuote(order)) {
+    showToast('Vui lòng báo giá cho đơn hàng trước khi chuyển sang Đã in xong / Đã giao!', 'error');
+    renderManagerOrders();
+    focusOrderPriceInput(orderId);
+    return;
+  }
   try {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
@@ -1223,6 +1267,7 @@ async function changeOrderStatus(orderId, newStatus) {
     if (newStatus === 'done') openDoneMailModal(orderId);
   } catch (err) {
     showToast(err.message, 'error');
+    renderManagerOrders();
   }
 }
 
@@ -1539,13 +1584,17 @@ function updateBulkBar() {
 async function runBulkAction(action) {
   if (state.bulkIds.size === 0) return;
   try {
-    await apiFetch('/api/admin/orders/bulk', {
+    const data = await apiFetch('/api/admin/orders/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, ids: Array.from(state.bulkIds) })
     });
     clearBulkSelection();
-    showToast('Đã cập nhật hàng loạt thành công!', 'success');
+    if (data.skippedUnquoted > 0) {
+      showToast(`Đã cập nhật ${data.updated} đơn (bỏ qua ${data.skippedUnquoted} đơn chưa báo giá).`, 'info');
+    } else {
+      showToast('Đã cập nhật hàng loạt thành công!', 'success');
+    }
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
@@ -2284,6 +2333,117 @@ async function handleChangePassword(e) {
     document.getElementById('oldPass').value = '';
     document.getElementById('newPass').value = '';
     showToast('Đã đổi mật khẩu thành công!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// =========================================================
+// TỔNG THU & TỔNG CHI (FINANCE LEDGER)
+// =========================================================
+function renderFinancePanel() {
+  const incEl = document.getElementById('finTotalIncome');
+  if (!incEl) return;
+
+  const ownerView = isOwnerSession();
+  const paidOrders = state.mgrOrders.filter(o => o.isPaid && o.quotePrice && Number(o.quotePrice) > 0);
+  let transferIncome = 0;
+  let cashIncome = 0;
+  let paidCommission = 0;
+
+  for (const o of paidOrders) {
+    const price = Number(o.quotePrice || 0);
+    if (o.paymentMethod === 'cash') cashIncome += price;
+    else transferIncome += price;
+    if (o.commissionPaid) {
+      const rate = getOrderCommissionRate(o);
+      paidCommission += Math.round(price * rate / 100);
+    }
+  }
+
+  const totalIncome = transferIncome + cashIncome;
+  const totalExpense = (state.expenses || []).reduce((acc, ex) => acc + Number(ex.amount || 0), 0);
+  const netBalance = totalIncome - totalExpense;
+
+  incEl.textContent = totalIncome.toLocaleString('vi-VN') + ' đ';
+  const splitEl = document.getElementById('finIncomeSplit');
+  if (splitEl) {
+    splitEl.textContent = `💳 CK: ${transferIncome.toLocaleString('vi-VN')} đ · 💵 Mặt: ${cashIncome.toLocaleString('vi-VN')} đ`;
+  }
+  document.getElementById('finTotalExpense').textContent = totalExpense.toLocaleString('vi-VN') + ' đ';
+  const netEl = document.getElementById('finNetBalance');
+  netEl.textContent = netBalance.toLocaleString('vi-VN') + ' đ';
+  netEl.style.color = netBalance >= 0 ? 'var(--ok)' : 'var(--danger)';
+  document.getElementById('finPaidCommission').textContent = paidCommission.toLocaleString('vi-VN') + ' đ';
+
+  const expTbody = document.getElementById('expensesTbody');
+  if (!state.expenses || state.expenses.length === 0) {
+    expTbody.innerHTML = `<tr><td colspan="${ownerView ? 3 : 2}"><div class="empty-state">Chưa có khoản chi nào được ghi nhận.</div></td></tr>`;
+  } else {
+    expTbody.innerHTML = state.expenses.map(ex => `
+      <tr>
+        <td>
+          <div><strong>${esc(ex.title)}</strong></div>
+          <div class="muted-text">${ex.note ? esc(ex.note) + ' • ' : ''}${formatTime(ex.createdAt)}${ex.createdBy ? ' • ' + esc(ex.createdBy) : ''}</div>
+        </td>
+        <td class="mono-text" style="color:var(--danger);font-weight:600;">−${Number(ex.amount || 0).toLocaleString('vi-VN')} đ</td>
+        ${ownerView ? `<td><button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteExpense('${esc(ex.id)}')">🗑️ Xóa</button></td>` : ''}
+      </tr>
+    `).join('');
+  }
+
+  const incTbody = document.getElementById('incomeOrdersTbody');
+  if (paidOrders.length === 0) {
+    incTbody.innerHTML = '<tr><td colspan="3"><div class="empty-state">Chưa có đơn nào được tích Đã thanh toán.</div></td></tr>';
+  } else {
+    incTbody.innerHTML = paidOrders.map(o => `
+      <tr>
+        <td>
+          <div><strong>${esc(o.fileName)}</strong></div>
+          <div class="muted-text">${esc(o.studentName)} (${esc(o.studentId)}) • ${esc(o.className)}</div>
+        </td>
+        <td>
+          ${o.paymentMethod === 'cash'
+            ? '<span class="badge badge-green">💵 Tiền mặt</span>'
+            : '<span class="badge badge-blue">💳 Chuyển khoản</span>'}
+        </td>
+        <td class="mono-text" style="color:var(--ok);font-weight:600;">+${Number(o.quotePrice || 0).toLocaleString('vi-VN')} đ</td>
+      </tr>
+    `).join('');
+  }
+}
+
+async function handleAddExpense(e) {
+  e.preventDefault();
+  const title = document.getElementById('expTitle').value.trim();
+  const amount = Number(document.getElementById('expAmount').value);
+  const note = document.getElementById('expNote').value.trim();
+  if (!title || Number.isNaN(amount) || amount <= 0) {
+    showToast('Vui lòng nhập tên khoản chi và số tiền hợp lệ!', 'error');
+    return;
+  }
+  try {
+    await apiFetch('/api/admin/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, amount, note })
+    });
+    document.getElementById('expTitle').value = '';
+    document.getElementById('expAmount').value = '';
+    document.getElementById('expNote').value = '';
+    showToast('Đã thêm khoản chi!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function deleteExpense(id) {
+  if (!confirm('Xóa khoản chi này?')) return;
+  try {
+    await apiFetch('/api/admin/expenses/' + encodeURIComponent(id), { method: 'DELETE' });
+    showToast('Đã xóa khoản chi.', 'success');
+    await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
   }

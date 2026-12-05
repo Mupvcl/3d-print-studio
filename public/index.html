@@ -213,6 +213,7 @@
         <div class="mgr-subtabs">
           <button class="subtab-btn active" id="subtabOrders" onclick="switchManagerSubtab('orders')">Đơn Hàng</button>
           <button class="subtab-btn" id="subtabCommission" onclick="switchManagerSubtab('commission')">Hoa Hồng</button>
+          <button class="subtab-btn" id="subtabFinance" onclick="switchManagerSubtab('finance')">Thu &amp; Chi</button>
           <button class="subtab-btn" id="subtabTeam" onclick="switchManagerSubtab('team')">Quản Lý Team</button>
           <button class="subtab-btn" id="subtabSettings" onclick="switchManagerSubtab('settings')">Cài Đặt &amp; QR</button>
           <button class="btn btn-outline btn-sm" onclick="logoutManager()">Đăng xuất</button>
@@ -239,7 +240,7 @@
             <div class="stat-value" id="statDone">0</div>
           </div>
           <div class="stat-card stat-purple">
-            <div class="stat-label">Tổng báo giá</div>
+            <div class="stat-label">Tổng thu (Đã TT)</div>
             <div class="stat-value" id="statRevenue">0 đ</div>
           </div>
         </div>
@@ -370,6 +371,90 @@
               </thead>
               <tbody id="commOrdersTbody"></tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 1C: TỔNG THU & TỔNG CHI -->
+      <div id="mgrPanelFinance" class="hidden">
+        <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+          <div class="stat-card stat-green">
+            <div class="stat-label">Tổng Thu (Đã TT)</div>
+            <div class="stat-value" id="finTotalIncome">0 đ</div>
+            <div class="muted-text" id="finIncomeSplit" style="font-size:11.5px;margin-top:2px;"></div>
+          </div>
+          <div class="stat-card stat-red">
+            <div class="stat-label">Tổng Chi (Chủ xưởng nhập)</div>
+            <div class="stat-value" id="finTotalExpense">0 đ</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Còn Lại (Thu − Chi)</div>
+            <div class="stat-value" id="finNetBalance">0 đ</div>
+          </div>
+          <div class="stat-card stat-amber">
+            <div class="stat-label">Hoa Hồng Đã Trả</div>
+            <div class="stat-value" id="finPaidCommission">0 đ</div>
+          </div>
+        </div>
+
+        <div class="team-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Khoản Chi Của Xưởng</h3>
+            </div>
+            <div id="ownerExpenseFormWrap">
+              <form id="expenseForm" class="form-stack">
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="expTitle">Tên khoản chi <span class="req">*</span></label>
+                    <input type="text" id="expTitle" required placeholder="VD: Mua 2 cuộn nhựa PLA" />
+                  </div>
+                  <div class="form-group">
+                    <label for="expAmount">Số tiền (VNĐ) <span class="req">*</span></label>
+                    <input type="number" id="expAmount" required min="1000" step="1000" placeholder="350000" class="mono-input" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="expNote">Ghi chú</label>
+                  <input type="text" id="expNote" placeholder="VD: Nhựa trắng hãng eSUN..." />
+                </div>
+                <button type="submit" class="btn btn-primary">+ Thêm Khoản Chi</button>
+              </form>
+              <hr class="divider" />
+            </div>
+            <div id="managerExpenseNotice" class="info-callout hidden" style="margin-bottom:12px;">
+              Chỉ Chủ xưởng được thêm hoặc xóa khoản chi; tất cả quản lý đều xem được bảng tổng hợp này.
+            </div>
+            <div class="table-responsive">
+              <table class="orders-table">
+                <thead>
+                  <tr>
+                    <th>Khoản chi &amp; Ngày</th>
+                    <th>Số tiền</th>
+                    <th id="finExpenseActCol" style="width:70px;">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="expensesTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Khoản Thu Tự Động (Đơn Đã Thanh Toán)</h3>
+            </div>
+            <div class="table-responsive">
+              <table class="orders-table">
+                <thead>
+                  <tr>
+                    <th>Đơn &amp; Khách</th>
+                    <th>Hình thức</th>
+                    <th>Số tiền</th>
+                  </tr>
+                </thead>
+                <tbody id="incomeOrdersTbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
