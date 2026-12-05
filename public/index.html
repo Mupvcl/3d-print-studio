@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261205k" />
+  <link rel="stylesheet" href="/style.css?v=20261205l" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -382,7 +382,7 @@
       <div id="mgrPanelFinance" class="hidden">
         <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
           <div class="stat-card stat-green">
-            <div class="stat-label">Tổng Thu (Đã TT)</div>
+            <div class="stat-label">Thu Về Xưởng (Sau HH)</div>
             <div class="stat-value" id="finTotalIncome">0 đ</div>
             <div class="muted-text" id="finIncomeSplit" style="font-size:11.5px;margin-top:2px;"></div>
           </div>
@@ -395,8 +395,9 @@
             <div class="stat-value" id="finNetBalance">0 đ</div>
           </div>
           <div class="stat-card stat-amber">
-            <div class="stat-label">Hoa Hồng Đã Trả</div>
+            <div class="stat-label">Hoa Hồng Đã Trừ</div>
             <div class="stat-value" id="finPaidCommission">0 đ</div>
+            <div class="muted-text" id="finCommNote" style="font-size:11.5px;margin-top:2px;"></div>
           </div>
         </div>
 
@@ -1016,6 +1017,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261205k"></script>
+  <script defer src="/app.js?v=20261205l"></script>
 </body>
 </html>

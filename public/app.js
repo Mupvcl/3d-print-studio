@@ -3068,34 +3068,43 @@ function renderFinancePanel() {
 
   const ownerView = isOwnerSession();
   const paidOrders = state.mgrOrders.filter(o => o.isPaid && o.quotePrice && Number(o.quotePrice) > 0);
-  let transferIncome = 0;
-  let cashIncome = 0;
+  let grossTotal = 0;
+  let transferNetIncome = 0;
+  let cashNetIncome = 0;
+  let totalCommission = 0;
   let paidCommission = 0;
 
-  for (const o of paidOrders) {
+  const enrichedPaid = paidOrders.map(o => {
     const price = Number(o.quotePrice || 0);
-    if (o.paymentMethod === 'cash') cashIncome += price;
-    else transferIncome += price;
-    if (o.commissionPaid) {
-      const rate = getOrderCommissionRate(o);
-      paidCommission += Math.round(price * rate / 100);
-    }
-  }
+    const rate = o.assignedToId ? getOrderCommissionRate(o) : 0;
+    const comm = o.assignedToId ? Math.round(price * rate / 100) : 0;
+    const shopNet = Math.max(0, price - comm);
+    grossTotal += price;
+    totalCommission += comm;
+    if (o.paymentMethod === 'cash') cashNetIncome += shopNet;
+    else transferNetIncome += shopNet;
+    if (o.commissionPaid) paidCommission += comm;
+    return { o, price, rate, comm, shopNet };
+  });
 
-  const totalIncome = transferIncome + cashIncome;
+  const totalIncome = transferNetIncome + cashNetIncome;
   const totalExpense = (state.expenses || []).reduce((acc, ex) => acc + Number(ex.amount || 0), 0);
   const netBalance = totalIncome - totalExpense;
 
   incEl.textContent = totalIncome.toLocaleString('vi-VN') + ' đ';
   const splitEl = document.getElementById('finIncomeSplit');
   if (splitEl) {
-    splitEl.textContent = `💳 CK: ${transferIncome.toLocaleString('vi-VN')} đ · 💵 Mặt: ${cashIncome.toLocaleString('vi-VN')} đ`;
+    splitEl.textContent = `Gốc: ${grossTotal.toLocaleString('vi-VN')} đ · CK: ${transferNetIncome.toLocaleString('vi-VN')} đ · Mặt: ${cashNetIncome.toLocaleString('vi-VN')} đ`;
   }
   document.getElementById('finTotalExpense').textContent = totalExpense.toLocaleString('vi-VN') + ' đ';
   const netEl = document.getElementById('finNetBalance');
   netEl.textContent = netBalance.toLocaleString('vi-VN') + ' đ';
   netEl.style.color = netBalance >= 0 ? 'var(--ok)' : 'var(--danger)';
-  document.getElementById('finPaidCommission').textContent = paidCommission.toLocaleString('vi-VN') + ' đ';
+  document.getElementById('finPaidCommission').textContent = totalCommission.toLocaleString('vi-VN') + ' đ';
+  const commNoteEl = document.getElementById('finCommNote');
+  if (commNoteEl) {
+    commNoteEl.textContent = `Đã trả: ${paidCommission.toLocaleString('vi-VN')} đ · Chờ: ${Math.max(0, totalCommission - paidCommission).toLocaleString('vi-VN')} đ`;
+  }
 
   const expTbody = document.getElementById('expensesTbody');
   if (!state.expenses || state.expenses.length === 0) {
@@ -3114,10 +3123,10 @@ function renderFinancePanel() {
   }
 
   const incTbody = document.getElementById('incomeOrdersTbody');
-  if (paidOrders.length === 0) {
+  if (enrichedPaid.length === 0) {
     incTbody.innerHTML = '<tr><td colspan="3"><div class="empty-state">Chưa có đơn nào được tích Đã thanh toán.</div></td></tr>';
   } else {
-    incTbody.innerHTML = paidOrders.map(o => `
+    incTbody.innerHTML = enrichedPaid.map(({ o, price, rate, comm, shopNet }) => `
       <tr>
         <td>
           <div><strong>${esc(o.fileName)}</strong></div>
@@ -3128,7 +3137,10 @@ function renderFinancePanel() {
             ? '<span class="badge badge-green">💵 Tiền mặt</span>'
             : '<span class="badge badge-blue">💳 Chuyển khoản</span>'}
         </td>
-        <td class="mono-text" style="color:var(--ok);font-weight:600;">+${Number(o.quotePrice || 0).toLocaleString('vi-VN')} đ</td>
+        <td>
+          <div class="mono-text" style="color:var(--ok);font-weight:600;">+${shopNet.toLocaleString('vi-VN')} đ</div>
+          <div class="muted-text" style="font-size:11.5px;">${o.assignedToId ? `Gốc ${price.toLocaleString('vi-VN')}đ − HH ${comm.toLocaleString('vi-VN')}đ (${rate}%)` : `Gốc ${price.toLocaleString('vi-VN')}đ · Chưa gán QL (0% HH)`}</div>
+        </td>
       </tr>
     `).join('');
   }
