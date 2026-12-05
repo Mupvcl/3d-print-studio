@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261205c" />
+  <link rel="stylesheet" href="/style.css?v=20261205d" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -132,50 +132,48 @@
       <!-- RIGHT FEED: CUSTOMER ORDER TRACKER -->
       <section class="card tracker-card">
         <div class="card-header">
-          <h2>Danh Sách Đơn &amp; Báo Giá</h2>
-          <button class="btn btn-outline btn-sm" onclick="refreshPublicData()">Làm mới</button>
+          <h2>Tra Cứu Đơn &amp; Thanh Toán</h2>
+          <button id="btnCustRefresh" class="btn btn-outline btn-sm hidden" onclick="refreshPublicData()">Làm mới</button>
         </div>
 
-        <div id="myMssvUnlockBox" class="my-saved-banner">
-          <div>
-            <strong>🔒 Nhập MSSV</strong> <span class="muted-text">để xem giá &amp; thanh toán đơn của bạn</span>
-          </div>
-          <div class="banner-actions">
-            <input type="text" id="myMssvUnlockInput" class="mono-input" placeholder="Nhập MSSV..." style="width:155px;padding:6px 10px;" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockCustomerByMssv();}" />
-            <button type="button" class="btn btn-sm btn-primary" onclick="unlockCustomerByMssv()">Xem giá</button>
-          </div>
-        </div>
-
-        <div id="mySavedBanner" class="my-saved-banner hidden">
-          <div>
-            <span class="tag-me">Đơn của bạn</span>
-            <strong id="mySavedInfo"></strong>
-          </div>
-          <div class="banner-actions">
-            <button class="btn btn-sm btn-primary" onclick="filterCustomerBySaved()">Lọc đơn của tôi</button>
-            <button class="btn btn-sm btn-ghost" onclick="clearSavedStudent()">Đổi / Ẩn giá</button>
+        <div id="myMssvUnlockBox" class="mssv-lookup-hero">
+          <div class="mssv-lookup-badge">Tra cứu riêng tư theo MSSV</div>
+          <h3>Nhập MSSV của bạn để xem đơn</h3>
+          <p class="muted-text">Chỉ hiển thị các đơn in 3D, báo giá, thứ tự chờ in trong lớp và mã QR thanh toán thuộc đúng MSSV bạn nhập.</p>
+          <div class="mssv-lookup-form">
+            <input type="text" id="myMssvUnlockInput" class="mono-input mssv-big-input" placeholder="Nhập MSSV (VD: PS48451)..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockCustomerByMssv();}" />
+            <button type="button" class="btn btn-primary mssv-big-btn" onclick="unlockCustomerByMssv()">Xem đơn của tôi</button>
           </div>
         </div>
 
-        <div class="tracker-controls">
-          <div class="search-box">
-            <input type="text" id="custSearchInput" placeholder="Tìm theo MSSV, Họ tên hoặc Tên file..." oninput="renderCustomerOrders()" />
+        <div id="custTrackerWorkspace" class="hidden">
+          <div id="mySavedBanner" class="my-saved-banner">
+            <div>
+              <span class="tag-me">Đơn của bạn</span>
+              <strong id="mySavedInfo"></strong>
+            </div>
+            <div class="banner-actions">
+              <button type="button" class="btn btn-outline btn-sm" onclick="clearSavedStudent()">Đổi MSSV khác</button>
+            </div>
           </div>
-          <select id="custStatusFilter" onchange="renderCustomerOrders()">
-            <option value="all">Tất cả trạng thái</option>
-            <option value="error">File lỗi / Cần sửa lại</option>
-            <option value="pending">Chờ duyệt / Báo giá</option>
-            <option value="printing">Đang in</option>
-            <option value="done">Đã in xong</option>
-          </select>
-          <select id="custSortOrder" onchange="renderCustomerOrders()" title="Thứ tự hiển thị">
-            <option value="newest">Mới gửi lên đầu</option>
-            <option value="fifo_class">Thứ tự in theo lớp (#1 → cuối)</option>
-          </select>
-        </div>
 
-        <div class="class-tabs" id="custClassTabs"></div>
-        <div id="custOrdersList" class="cust-orders-list"></div>
+          <div class="tracker-controls">
+            <select id="custStatusFilter" onchange="renderCustomerOrders()">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="error">File lỗi / Cần sửa lại</option>
+              <option value="pending">Chờ duyệt / Báo giá</option>
+              <option value="printing">Đang in</option>
+              <option value="done">Đã in xong</option>
+            </select>
+            <select id="custSortOrder" onchange="renderCustomerOrders()" title="Thứ tự hiển thị">
+              <option value="newest">Mới gửi lên đầu</option>
+              <option value="fifo_class">Thứ tự in theo lớp (#1 → cuối)</option>
+            </select>
+          </div>
+
+          <div class="class-tabs hidden" id="custClassTabs"></div>
+          <div id="custOrdersList" class="cust-orders-list"></div>
+        </div>
       </section>
     </div>
   </main>
@@ -1021,6 +1019,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261205c"></script>
+  <script defer src="/app.js?v=20261205d"></script>
 </body>
 </html>

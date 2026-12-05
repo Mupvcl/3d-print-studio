@@ -34,6 +34,7 @@ const state = {
 let qrPollTimer = null;
 let qrSuccessTimer = null;
 let qrActiveOrderId = null;
+let deepLinkTargetOrderId = null;
 
 function stopQrPaymentPolling() {
   if (qrPollTimer) {
@@ -199,16 +200,50 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderDriveLinkRows();
   bindEvents();
   initGsapAnimations();
-  applySavedStudentToForm();
-  const hadCache = hydratePublicCache();
 
   const params = new URLSearchParams(window.location.search);
   const inviteToken = params.get('invite');
+  const deepMssv = (params.get('mssv') || '').trim();
+  const deepOrderId = (params.get('order') || '').trim();
+  const deepPay = params.get('pay') === '1';
+
+  if (deepMssv) {
+    const sameSaved = state.savedStudent && String(state.savedStudent.studentId || '').trim().toLowerCase() === deepMssv.toLowerCase();
+    saveStudentLocal(
+      sameSaved ? state.savedStudent.name : '',
+      deepMssv,
+      sameSaved ? state.savedStudent.className : '',
+      sameSaved ? state.savedStudent.email : ''
+    );
+  }
+  if (deepOrderId) deepLinkTargetOrderId = deepOrderId;
+
+  applySavedStudentToForm();
+  const hadCache = hydratePublicCache();
 
   const startupTasks = [refreshPublicData(hadCache)];
   if (state.token) startupTasks.push(checkExistingSession());
   if (inviteToken) startupTasks.push(checkInviteToken(inviteToken));
   await Promise.all(startupTasks);
+
+  if (deepOrderId || deepPay) {
+    const targetOrder = state.publicOrders.find(o => o.id === deepOrderId)
+      || (deepPay ? state.publicOrders.find(o => Number(o.quotePrice || 0) > 0 && !o.isPaid) : null);
+    if (targetOrder) {
+      const cardEl = document.querySelector(`.cust-order-card[data-order-id="${targetOrder.id}"]`);
+      if (cardEl && typeof cardEl.scrollIntoView === 'function') {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (deepPay && Number(targetOrder.quotePrice || 0) > 0) {
+        openQrPayModal(targetOrder.id);
+      }
+    }
+    const sidForUrl = deepMssv || (state.savedStudent && state.savedStudent.studentId) || '';
+    if (window.history && typeof window.history.replaceState === 'function') {
+      const cleanUrl = sidForUrl ? `/?mssv=${encodeURIComponent(sidForUrl)}` : '/';
+      window.history.replaceState({}, '', cleanUrl);
+    }
+  }
 
   setInterval(() => {
     if (state.view === 'customer') refreshPublicData(true);
@@ -413,11 +448,13 @@ function renderDriveLinkRows() {
 function renderPublicState(animateCards) {
   applySettingsUI();
   renderClassDatalist();
-  renderCustomerClassTabs();
   renderSavedStudentBanner();
+  renderCustomerClassTabs();
   renderCustomerOrders(animateCards);
 
-  const pendingCount = state.publicOrders.filter(o => !o.isPrinted && o.status !== 'delivered').length;
+  const pendingCount = typeof state.pendingCount === 'number'
+    ? state.pendingCount
+    : state.publicOrders.filter(o => !o.isPrinted && o.status !== 'delivered').length;
   const badge = document.getElementById('navPendingBadge');
   badge.textContent = pendingCount;
   badge.classList.toggle('hidden', pendingCount === 0);
@@ -433,6 +470,7 @@ function hydratePublicCache() {
     state.settings = { ...state.settings, ...(cached.settings || {}) };
     state.classes = Array.isArray(cached.classes) ? cached.classes : [];
     state.publicOrders = Array.isArray(cached.orders) ? cached.orders : [];
+    if (typeof cached.pendingCount === 'number') state.pendingCount = cached.pendingCount;
     renderPublicState(true);
     return true;
   } catch {
@@ -448,13 +486,15 @@ async function refreshPublicData(silent = false) {
     state.settings = { ...state.settings, ...(data.settings || {}) };
     state.classes = data.classes || [];
     state.publicOrders = data.orders || [];
+    if (typeof data.pendingCount === 'number') state.pendingCount = data.pendingCount;
 
     try {
       localStorage.setItem('p3d_public_cache', JSON.stringify({
         studentId: sid.toLowerCase(),
         settings: data.settings || {},
         classes: state.classes,
-        orders: state.publicOrders
+        orders: state.publicOrders,
+        pendingCount: state.pendingCount
       }));
     } catch {}
 
@@ -513,18 +553,26 @@ function applySavedStudentToForm() {
 }
 
 function renderSavedStudentBanner() {
-  const banner = document.getElementById('mySavedBanner');
   const unlockBox = document.getElementById('myMssvUnlockBox');
-  if (!state.savedStudent || !state.savedStudent.studentId) {
-    banner.classList.add('hidden');
-    if (unlockBox) unlockBox.classList.remove('hidden');
+  const workspace = document.getElementById('custTrackerWorkspace');
+  const refreshBtn = document.getElementById('btnCustRefresh');
+  const banner = document.getElementById('mySavedBanner');
+  const hasSid = Boolean(state.savedStudent && state.savedStudent.studentId);
+
+  if (unlockBox) unlockBox.classList.toggle('hidden', hasSid);
+  if (workspace) workspace.classList.toggle('hidden', !hasSid);
+  if (refreshBtn) refreshBtn.classList.toggle('hidden', !hasSid);
+  if (!hasSid) {
+    if (banner) banner.classList.add('hidden');
     return;
   }
-  if (unlockBox) unlockBox.classList.add('hidden');
+
   const myFiles = state.publicOrders.filter(o => o.isMine);
+  const firstOrder = myFiles[0];
+  const displayName = (state.savedStudent.name || (firstOrder && firstOrder.studentName) || '').trim();
   document.getElementById('mySavedInfo').textContent =
-    `${state.savedStudent.name ? state.savedStudent.name + ' ' : ''}(${state.savedStudent.studentId}) — ${myFiles.length} đơn của bạn`;
-  banner.classList.remove('hidden');
+    `${displayName ? displayName + ' ' : ''}(${state.savedStudent.studentId}) — ${myFiles.length} đơn của bạn`;
+  if (banner) banner.classList.remove('hidden');
 }
 
 async function unlockCustomerByMssv() {
@@ -532,29 +580,36 @@ async function unlockCustomerByMssv() {
   const sid = input ? input.value.trim() : '';
   if (!sid) {
     showToast('Vui lòng nhập MSSV của bạn!', 'error');
+    if (input) input.focus();
     return;
   }
-  saveStudentLocal('', sid, '');
+  deepLinkTargetOrderId = null;
+  state.custSelectedClassId = 'all';
+  const statusFilter = document.getElementById('custStatusFilter');
+  if (statusFilter) statusFilter.value = 'all';
+  saveStudentLocal('', sid, '', '');
   if (input) input.value = '';
   await refreshPublicData(false);
-  const mineCount = state.publicOrders.filter(o => o.isMine).length;
-  showToast(mineCount > 0 ? `Đã mở khóa ${mineCount} đơn của MSSV ${sid}` : `Không tìm thấy đơn nào khớp MSSV ${sid}`, mineCount > 0 ? 'success' : 'info');
-}
-
-function filterCustomerBySaved() {
-  if (!state.savedStudent || !state.savedStudent.studentId) return;
-  document.getElementById('custSearchInput').value = state.savedStudent.studentId;
-  state.custSelectedClassId = 'all';
-  renderCustomerClassTabs();
-  renderCustomerOrders();
+  const mineCount = state.publicOrders.length;
+  showToast(mineCount > 0 ? `Tìm thấy ${mineCount} đơn của MSSV ${sid}` : `Chưa có đơn nào thuộc MSSV ${sid}`, mineCount > 0 ? 'success' : 'info');
 }
 
 async function clearSavedStudent() {
   localStorage.removeItem('p3d_student');
   localStorage.removeItem('p3d_public_cache');
   state.savedStudent = null;
-  document.getElementById('custSearchInput').value = '';
-  await refreshPublicData(false);
+  state.publicOrders = [];
+  state.custSelectedClassId = 'all';
+  deepLinkTargetOrderId = null;
+  if (window.history && typeof window.history.replaceState === 'function' && window.location.search.includes('mssv=')) {
+    window.history.replaceState({}, '', '/');
+  }
+  renderPublicState(false);
+  const input = document.getElementById('myMssvUnlockInput');
+  if (input) {
+    input.value = '';
+    input.focus();
+  }
 }
 
 async function handleOrderSubmit(e) {
@@ -616,17 +671,26 @@ async function handleOrderSubmit(e) {
 
 function renderCustomerClassTabs() {
   const container = document.getElementById('custClassTabs');
+  if (!container) return;
   const counts = {};
   for (const o of state.publicOrders) {
     counts[o.classId] = (counts[o.classId] || 0) + 1;
   }
+  const classIdsWithOrders = Object.keys(counts);
+  if (classIdsWithOrders.length <= 1) {
+    container.classList.add('hidden');
+    container.innerHTML = '';
+    return;
+  }
 
+  container.classList.remove('hidden');
   let html = `<button class="class-tab ${state.custSelectedClassId === 'all' ? 'active' : ''}" onclick="selectCustomerClass('all')">
     Tất cả lớp <span class="count-pill">${state.publicOrders.length}</span>
   </button>`;
 
   for (const c of state.classes) {
     const cnt = counts[c.id] || 0;
+    if (!cnt) continue;
     html += `<button class="class-tab ${state.custSelectedClassId === c.id ? 'active' : ''}" onclick="selectCustomerClass('${esc(c.id)}')">
       ${esc(c.name)} <span class="count-pill">${cnt}</span>
     </button>`;
@@ -700,48 +764,65 @@ function sortOrdersByQueueMode(list, mode, singleClassView) {
   });
 }
 
+function getOrderQueueInfo(o, fallbackQueueMap) {
+  if (o && typeof o.queueRank === 'number' && o.queueRank > 0) {
+    return { rank: o.queueRank, total: o.queueTotal || o.queueRank, className: o.className || '' };
+  }
+  return fallbackQueueMap ? fallbackQueueMap.get(o.id) : null;
+}
+
 function renderCustomerOrders(animate = true) {
-  const q = document.getElementById('custSearchInput').value.trim().toLowerCase();
-  const statusF = document.getElementById('custStatusFilter').value;
+  const statusEl = document.getElementById('custStatusFilter');
+  const statusF = statusEl ? statusEl.value : 'all';
   const sortEl = document.getElementById('custSortOrder');
   const sortMode = sortEl ? sortEl.value : 'newest';
   const listEl = document.getElementById('custOrdersList');
+  if (!listEl) return;
 
-  const queueMap = buildClassQueueMap(state.publicOrders);
+  if (!state.savedStudent || !state.savedStudent.studentId) {
+    listEl.innerHTML = '';
+    return;
+  }
+
+  const viewerSidLower = state.savedStudent.studentId.trim().toLowerCase();
+  const mineOrders = state.publicOrders.filter(o =>
+    o.isMine || String(o.studentId || '').trim().toLowerCase() === viewerSidLower
+  );
+
+  const fallbackQueueMap = buildClassQueueMap(mineOrders);
   const singleClassView = state.custSelectedClassId !== 'all';
 
-  const filtered = state.publicOrders.filter(o => {
+  const filtered = mineOrders.filter(o => {
     if (singleClassView && o.classId !== state.custSelectedClassId) return false;
     if (statusF === 'error' && o.status !== 'error') return false;
     if (statusF === 'pending' && (o.isPrinted || o.status === 'printing' || o.status === 'delivered' || o.status === 'error')) return false;
     if (statusF === 'printing' && o.status !== 'printing') return false;
     if (statusF === 'done' && !o.isPrinted) return false;
-    if (q) {
-      const hay = `${o.studentName} ${o.studentId} ${o.className} ${o.fileName}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
     return true;
   });
 
   if (filtered.length === 0) {
-    listEl.innerHTML = '<div class="empty-state">Chưa có đơn nào khớp bộ lọc. Hãy gửi Link Drive ở form bên trái hoặc chọn lớp khác!</div>';
+    listEl.innerHTML = mineOrders.length === 0
+      ? `<div class="empty-state">Chưa tìm thấy đơn nào của MSSV <code>${esc(state.savedStudent.studentId)}</code>. Nếu bạn vừa cần gửi đơn mới, hãy điền form ở cột bên trái nhé!</div>`
+      : '<div class="empty-state">Không có đơn nào khớp bộ lọc trạng thái đang chọn.</div>';
     return;
   }
 
   const sorted = sortOrdersByQueueMode(filtered, sortMode, singleClassView);
 
   listEl.innerHTML = sorted.map(o => {
-    const isMine = Boolean(o.isMine);
+    const isMine = true;
     const isErr = o.status === 'error';
-    const priceStr = isMine ? formatMoney(o.quotePrice) : null;
-    const hasPrice = isMine && o.quotePrice !== null && o.quotePrice !== undefined && Number(o.quotePrice) > 0;
-    const qInfo = queueMap.get(o.id);
+    const priceStr = formatMoney(o.quotePrice);
+    const hasPrice = o.quotePrice !== null && o.quotePrice !== undefined && Number(o.quotePrice) > 0;
+    const qInfo = getOrderQueueInfo(o, fallbackQueueMap);
+    const isTargeted = deepLinkTargetOrderId && o.id === deepLinkTargetOrderId;
 
     return `
-      <div class="cust-order-card ${isMine ? 'is-mine' : ''} ${o.isPrinted ? 'is-done' : ''} ${isErr ? 'is-error' : ''}">
+      <div class="cust-order-card is-mine ${o.isPrinted ? 'is-done' : ''} ${isErr ? 'is-error' : ''} ${isTargeted ? 'is-targeted' : ''}" data-order-id="${esc(o.id)}">
         <div class="cust-order-main">
           <div class="cust-order-title">
-            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in trong lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span>` : ''}
+            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in trong lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span>` : ''}
             <span>📄 ${esc(o.fileName)}</span>
             ${statusBadgeHtml(o)}
             ${o.isPaid ? (o.paymentMethod === 'cash' ? '<span class="badge badge-green">💵 Đã thanh toán (Tiền mặt)</span>' : '<span class="badge badge-blue">💳 Đã thanh toán (CK)</span>') : ''}
@@ -1579,16 +1660,26 @@ function buildComposeLinks(to, subject, body) {
   return { to: cleanTo, subject, body, gmailUrl, mailtoUrl };
 }
 
+function buildOrderDeepLink(order, autoPay = false) {
+  const url = new URL(window.location.origin + '/');
+  if (order && order.studentId) url.searchParams.set('mssv', order.studentId);
+  if (order && order.id) url.searchParams.set('order', order.id);
+  if (autoPay) url.searchParams.set('pay', '1');
+  return url.toString();
+}
+
 function buildErrorMailContent(order, reason) {
   const studio = state.settings.companyName || 'Xưởng in 3D FPOLY';
   const subject = `[${studio}] File in 3D "${order.fileName}" bị lỗi - Lớp ${order.className}`;
+  const orderLink = buildOrderDeepLink(order, false);
   const body = [
     `Chào ${order.studentName} (${order.studentId}),`,
     ``,
     `File "${order.fileName}" (Lớp ${order.className}) bạn gửi tới ${studio} hiện gặp lỗi kỹ thuật nên chưa thể in:`,
     `- Lý do lỗi: ${reason}`,
     ``,
-    `Bạn vui lòng chỉnh sửa lại file (hoặc bật quyền xem công khai Google Drive), sau đó truy cập ${window.location.origin}, nhập MSSV "${order.studentId}" ở ô Xem giá và bấm "Gửi lại link mới" trên đơn của bạn.`,
+    `Bạn vui lòng chỉnh sửa lại file (hoặc bật quyền xem công khai Google Drive), sau đó bấm thẳng vào link bên dưới để mở đúng đơn của bạn và bấm "Gửi lại link mới":`,
+    orderLink,
     ``,
     `Trân trọng,`,
     studio
@@ -1600,17 +1691,29 @@ function buildDoneMailContent(order) {
   const studio = state.settings.companyName || 'Xưởng in 3D FPOLY';
   const subject = `[${studio}] Bản in "${order.fileName}" đã in xong - Lớp ${order.className}`;
   const price = Number(order.quotePrice || 0);
+  const shouldAutoPay = price > 0 && !order.isPaid;
+  const orderLink = buildOrderDeepLink(order, shouldAutoPay);
   const lines = [
     `Chào ${order.studentName} (${order.studentId}),`,
     ``,
     `Bản in 3D "${order.fileName}" (Lớp ${order.className}, SL: ${order.quantity || 1}) của bạn đã được ${studio} in xong!`
   ];
   if (price > 0) {
-    lines.push(
-      order.isPaid
-        ? `- Thanh toán: Đã xác nhận (${price.toLocaleString('vi-VN')} đ).`
-        : `- Chi phí in: ${price.toLocaleString('vi-VN')} đ (mở ${window.location.origin}, nhập MSSV "${order.studentId}" để quét QR hoặc trả tiền mặt khi nhận đồ).`
-    );
+    if (order.isPaid) {
+      lines.push(
+        `- Thanh toán: Đã xác nhận (${price.toLocaleString('vi-VN')} đ).`,
+        `- Xem lại đơn hàng của bạn tại: ${orderLink}`
+      );
+    } else {
+      lines.push(
+        `- Chi phí in: ${price.toLocaleString('vi-VN')} đ`,
+        `- Bấm vào link sau để mở thẳng đơn và hiện mã QR thanh toán:`,
+        `  ${orderLink}`,
+        `  (Hoặc thanh toán tiền mặt khi đến xưởng nhận sản phẩm.)`
+      );
+    }
+  } else {
+    lines.push(`- Xem đơn hàng của bạn tại: ${orderLink}`);
   }
   lines.push(
     ``,
