@@ -1796,12 +1796,9 @@ async function handleSaveErrorReport(e) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'error', errorReason })
     });
-    showToast('Đã lưu báo lỗi! Bấm "Mở Gmail Gửi Ngay" bên dưới để gửi cho khách.', 'success');
+    closeModal('errorModal');
+    showToast('Đã lưu báo lỗi! Bấm "✉️ Mail lỗi" trên đơn nếu cần gửi email cho khách.', 'success');
     await loadManagerDashboard();
-    const updatedOrder = state.mgrOrders.find(x => x.id === id);
-    if (updatedOrder) {
-      showErrorMailBox(updatedOrder, errorReason);
-    }
   } catch (err) {
     showToast(err.message, 'error');
   }
