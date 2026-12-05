@@ -661,6 +661,31 @@
                 <button type="submit" class="btn btn-outline">Lưu Thông Tin Công Ty</button>
               </form>
               <hr class="divider" />
+
+              <h4>📱 Tự Động Tích Đã Thanh Toán (MacroDroid)</h4>
+              <div class="form-stack mt-12">
+                <div class="form-group">
+                  <label for="setWebhookUrl">Link Webhook dán vào MacroDroid (chỉ Chủ xưởng xem)</label>
+                  <div class="copy-row">
+                    <input type="text" id="setWebhookUrl" readonly class="mono-input" placeholder="Bấm 'Tạo Link Bảo Mật' để khởi tạo..." />
+                    <button type="button" class="btn btn-primary btn-sm" id="btnCopyWebhookUrl" onclick="copyWebhookUrl()">Copy</button>
+                  </div>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-outline btn-xs" onclick="generateWebhookSecret()">🔄 Tạo / Đổi Link Bảo Mật</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="testBankWebhook()">🧪 Kiểm tra kết nối Webhook</button>
+                </div>
+                <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
+                  <summary style="cursor:pointer;font-weight:600;color:var(--ink);">📖 Hướng dẫn cài MacroDroid trên Android (2 phút)</summary>
+                  <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
+                    <li>Tải app <strong>MacroDroid</strong> trên CH Play → bấm <strong>Add Macro</strong>.</li>
+                    <li>Mục <strong>Triggers</strong> (Kích hoạt): chọn <em>Device Events → Notification Received</em> → chọn app ngân hàng (VD: <strong>VCB Digibank</strong>) → bật lọc <em>Text Content Contains</em>: gõ <code>ORD</code> (tích <em>Ignore Case</em> để chỉ bắt giao dịch của web).</li>
+                    <li>Mục <strong>Actions</strong> (Hành động): chọn <em>Connectivity → HTTP Request</em> → Method: <strong>POST</strong> → dán <strong>Link Webhook</strong> ở trên vào ô URL.</li>
+                    <li>Chọn <strong>Content Type</strong>: <code>application/json</code> → ô Body điền: <code>{"text":"{not_title} {notification}"}</code> (chọn từ nút <code>...</code> Magic Text của MacroDroid) → bấm dấu <strong>✓</strong> lưu Macro.</li>
+                  </ol>
+                </details>
+              </div>
+              <hr class="divider" />
             </div>
             <h4>Đổi Mật Khẩu Của Bạn</h4>
             <form id="changePassForm" class="form-stack mt-12">

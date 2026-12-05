@@ -1834,6 +1834,67 @@ function populateSettingsForm() {
   document.getElementById('setCompanyName').value = state.settings.companyName || '';
   document.getElementById('setAnnouncement').value = state.settings.announcement || '';
   document.getElementById('setMaterials').value = state.settings.defaultMaterials || '';
+  renderWebhookSettingsUI();
+}
+
+function getFullWebhookUrl() {
+  const sec = (state.settings && state.settings.webhookSecret) ? String(state.settings.webhookSecret).trim() : '';
+  if (!sec) return '';
+  return `${window.location.origin}/api/webhooks/bank-notify?secret=${encodeURIComponent(sec)}`;
+}
+
+function renderWebhookSettingsUI() {
+  const inp = document.getElementById('setWebhookUrl');
+  const copyBtn = document.getElementById('btnCopyWebhookUrl');
+  if (!inp) return;
+  const fullUrl = getFullWebhookUrl();
+  inp.value = fullUrl;
+  if (copyBtn) copyBtn.disabled = !fullUrl;
+}
+
+function copyWebhookUrl() {
+  const fullUrl = getFullWebhookUrl();
+  if (!fullUrl) {
+    showToast('Vui lòng bấm "Tạo / Đổi Link Bảo Mật" trước!', 'error');
+    return;
+  }
+  copyText(fullUrl);
+}
+
+async function generateWebhookSecret() {
+  if (state.settings.webhookSecret && !confirm('Đổi link bảo mật mới sẽ làm link cũ trên MacroDroid ngừng hoạt động. Tiếp tục?')) {
+    return;
+  }
+  try {
+    const data = await apiFetch('/api/admin/settings/webhook-secret', { method: 'POST' });
+    state.settings.webhookSecret = data.webhookSecret || '';
+    renderWebhookSettingsUI();
+    showToast('Đã tạo Link Webhook MacroDroid mới!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function testBankWebhook() {
+  const fullUrl = getFullWebhookUrl();
+  if (!fullUrl) {
+    showToast('Vui lòng bấm "Tạo / Đổi Link Bảo Mật" trước!', 'error');
+    return;
+  }
+  try {
+    const res = await fetch(fullUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'VCB Digibank: Số dư TK +50,000 VND lúc 11:05:00' })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error((data && data.error) || 'Webhook phản hồi lỗi');
+    }
+    showToast('Kết nối Webhook OK! (Đã lọc bỏ giao dịch mẫu ngoài web đúng như thiết kế)', 'success');
+  } catch (err) {
+    showToast('Lỗi test Webhook: ' + err.message, 'error');
+  }
 }
 
 function isBankInputValid(bankCode, accNo) {
