@@ -13,7 +13,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261205o" />
+  <script>try{if(localStorage.getItem('p3d_theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#12100E');}}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css?v=20261205p" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -32,14 +33,26 @@
         </div>
       </div>
 
-      <nav class="main-nav" aria-label="Chuyển khu vực">
-        <button class="nav-btn active" id="navCustomerBtn" onclick="switchMainView('customer')">
-          <span>Gửi File &amp; Tra Cứu</span>
+      <div class="topbar-actions">
+        <nav class="main-nav" aria-label="Chuyển khu vực">
+          <button class="nav-btn active" id="navCustomerBtn" onclick="switchMainView('customer')">
+            <span>Gửi File &amp; Tra Cứu</span>
+          </button>
+          <button class="nav-btn" id="navManagerBtn" onclick="switchMainView('manager')">
+            <span>Tài Khoản Quản Lý</span>
+          </button>
+        </nav>
+        <button type="button" id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Chuyển giao diện sáng hoặc tối" title="Chuyển giao diện sáng / tối">
+          <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+          </svg>
+          <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <span id="themeToggleLabel">Tối</span>
         </button>
-        <button class="nav-btn" id="navManagerBtn" onclick="switchMainView('manager')">
-          <span>Tài Khoản Quản Lý</span>
-        </button>
-      </nav>
+      </div>
     </div>
     <div id="scrollProgressBar" class="scroll-progress-bar"></div>
   </header>
@@ -50,9 +63,9 @@
        CUSTOMER VIEW
        ========================================================= -->
   <main id="customerView" class="container page-section">
-    <div id="heroAnnouncementWrap" class="compact-notice">
+    <div id="heroAnnouncementWrap" class="compact-notice hidden">
       <span class="notice-dot" aria-hidden="true"></span>
-      <span id="heroAnnouncement">Chào mừng! Nhập Họ tên, Lớp, MSSV và gửi Link Google Drive (nhớ bật quyền "Bất kỳ ai có đường liên kết đều có thể xem").</span>
+      <span id="heroAnnouncement"></span>
     </div>
 
     <div class="customer-grid">
@@ -89,7 +102,7 @@
 
           <div class="form-group">
             <div class="links-header">
-              <label>Link Google Drive <span class="req">*</span> <span class="muted-text" style="font-weight:400;">(bật quyền xem công khai)</span></label>
+              <label>Link Google Drive <span class="req">*</span> <span class="muted-text" style="font-weight:400;">(bật quyền xem)</span></label>
               <button type="button" class="btn btn-outline btn-xs" onclick="addDriveLinkRow()">+ Thêm link</button>
             </div>
             <div id="driveLinksContainer" class="drive-links-container"></div>
@@ -136,11 +149,10 @@
         </div>
 
         <div id="myMssvUnlockBox" class="mssv-lookup-hero">
-          <div class="mssv-lookup-badge">Tra cứu riêng tư theo MSSV</div>
-          <h3>Nhập MSSV của bạn để xem đơn</h3>
-          <p class="muted-text">Chỉ hiển thị các đơn in 3D, báo giá, thứ tự chờ in trong lớp và mã QR thanh toán thuộc đúng MSSV bạn nhập.</p>
+          <h3>Tra Cứu Đơn Theo MSSV</h3>
+          <p class="muted-text">Nhập MSSV để xem trạng thái đơn, thứ tự chờ in và thanh toán QR.</p>
           <div class="mssv-lookup-form">
-            <input type="text" id="myMssvUnlockInput" class="mono-input mssv-big-input" placeholder="Nhập MSSV (VD: PS48451)..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockCustomerByMssv();}" />
+            <input type="text" id="myMssvUnlockInput" class="mono-input mssv-big-input" placeholder="Nhập MSSV..." autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockCustomerByMssv();}" />
             <button type="button" class="btn btn-primary mssv-big-btn" onclick="unlockCustomerByMssv()">Xem đơn của tôi</button>
           </div>
         </div>
@@ -152,8 +164,8 @@
               <strong id="mySavedInfo"></strong>
             </div>
             <div class="banner-actions">
-              <button type="button" id="btnCustomerBulkQr" class="btn btn-primary btn-sm hidden" onclick="openBulkQrPayModal()">💳 Trả gộp</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="clearSavedStudent()">Đổi MSSV khác</button>
+              <button type="button" id="btnCustomerBulkQr" class="btn btn-primary btn-sm hidden" onclick="openBulkQrPayModal()">Trả gộp</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="clearSavedStudent()">Đổi MSSV</button>
             </div>
           </div>
 
@@ -280,13 +292,13 @@
 
             <div id="bulkBar" class="bulk-bar hidden">
               <span>Đã chọn <strong id="bulkCount">0</strong> đơn:</span>
-              <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_done')">✓ Tích Đã In Xong</button>
-              <button class="btn btn-primary btn-xs" onclick="openBulkDoneMailModal()">✉️ Mail Xong Gộp</button>
-              <button class="btn btn-info btn-xs" onclick="runBulkAction('mark_printing')">Đánh dấu Đang In</button>
-              <button class="btn btn-primary btn-xs" onclick="runBulkAction('mark_paid')">💳 Đã TT (CK)</button>
-              <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_paid_cash')">💵 Đã TT Tiền Mặt</button>
-              <button class="btn btn-outline btn-xs" onclick="runBulkAction('mark_delivered')">Đã Giao Khách</button>
-              <button class="btn btn-outline btn-xs" onclick="runBulkAction('settle_commission')">Đã Trả Hoa Hồng 30%</button>
+              <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_done')">Đã In Xong</button>
+              <button class="btn btn-primary btn-xs" onclick="openBulkDoneMailModal()">Mail Xong Gộp</button>
+              <button class="btn btn-info btn-xs" onclick="runBulkAction('mark_printing')">Đang In</button>
+              <button class="btn btn-primary btn-xs" onclick="runBulkAction('mark_paid')">Đã TT (CK)</button>
+              <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_paid_cash')">Đã TT (Tiền mặt)</button>
+              <button class="btn btn-outline btn-xs" onclick="runBulkAction('mark_delivered')">Đã Giao</button>
+              <button class="btn btn-outline btn-xs" onclick="runBulkAction('settle_commission')">Đã Trả Hoa Hồng</button>
               <button class="btn btn-ghost btn-xs" onclick="clearBulkSelection()">Bỏ chọn</button>
             </div>
 
@@ -382,19 +394,19 @@
       <div id="mgrPanelFinance" class="hidden">
         <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
           <div class="stat-card stat-green">
-            <div class="stat-label">Thu Về Xưởng (Sau HH)</div>
+            <div class="stat-label">Thu Về Xưởng</div>
             <div class="stat-value" id="finTotalIncome">0 đ</div>
             <div class="muted-text" id="finIncomeSplit" style="font-size:11.5px;margin-top:2px;"></div>
           </div>
           <div class="stat-card stat-red">
-            <div class="stat-label">Tổng Chi (Chủ xưởng nhập)</div>
+            <div class="stat-label">Tổng Chi</div>
             <div class="stat-value" id="finTotalExpense">0 đ</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Quỹ Thực Tế (Còn Lại)</div>
+            <div class="stat-label">Quỹ Thực Tế</div>
             <div class="stat-value" id="finNetBalance">0 đ</div>
             <div class="muted-text" id="finOpeningNote" style="font-size:11.5px;margin-top:2px;"></div>
-            <button type="button" id="btnEditOpeningBalance" class="btn btn-outline btn-xs hidden" style="margin-top:6px;" onclick="openOpeningBalanceModal()">✏️ Chỉnh số dư trước khi lập web</button>
+            <button type="button" id="btnEditOpeningBalance" class="btn btn-outline btn-xs hidden" style="margin-top:6px;" onclick="openOpeningBalanceModal()">Chỉnh số dư ban đầu</button>
           </div>
           <div class="stat-card stat-amber">
             <div class="stat-label">Hoa Hồng Đã Trừ</div>
@@ -447,7 +459,7 @@
 
           <div class="card">
             <div class="card-header">
-              <h3>Khoản Thu Tự Động (Đơn Đã Thanh Toán)</h3>
+              <h3>Khoản Thu Tự Động</h3>
             </div>
             <div class="table-responsive">
               <table class="orders-table">
@@ -668,26 +680,26 @@
               </form>
               <hr class="divider" />
 
-              <h4>📱 Tự Động Tích Đã Thanh Toán (MacroDroid)</h4>
+              <h4>Tự Động Xác Nhận Thanh Toán (MacroDroid)</h4>
               <div class="form-stack mt-12">
                 <div class="form-group">
-                  <label for="setWebhookUrl">Link Webhook dán vào MacroDroid (chỉ Chủ xưởng xem)</label>
+                  <label for="setWebhookUrl">Link Webhook MacroDroid</label>
                   <div class="copy-row">
                     <input type="text" id="setWebhookUrl" readonly class="mono-input" placeholder="Bấm 'Tạo Link Bảo Mật' để khởi tạo..." />
                     <button type="button" class="btn btn-primary btn-sm" id="btnCopyWebhookUrl" onclick="copyWebhookUrl()">Copy</button>
                   </div>
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-outline btn-xs" onclick="generateWebhookSecret()">🔄 Tạo / Đổi Link Bảo Mật</button>
-                  <button type="button" class="btn btn-outline btn-xs" onclick="testBankWebhook()">🧪 Kiểm tra kết nối Webhook</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="generateWebhookSecret()">Tạo / Đổi Link Bảo Mật</button>
+                  <button type="button" class="btn btn-outline btn-xs" onclick="testBankWebhook()">Kiểm tra Webhook</button>
                 </div>
                 <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
-                  <summary style="cursor:pointer;font-weight:600;color:var(--ink);">📖 Hướng dẫn cài MacroDroid trên Android (2 phút)</summary>
+                  <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hướng dẫn cài MacroDroid trên Android</summary>
                   <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
-                    <li>Tải app <strong>MacroDroid</strong> trên CH Play → bấm <strong>Add Macro</strong>.</li>
-                    <li>Mục <strong>Triggers</strong> (Kích hoạt): chọn <em>Device Events → Notification Received</em> → chọn app ngân hàng (VD: <strong>MB Bank / VCB Digibank</strong>). Nên chọn <em>Tất cả</em> (không lọc chữ) hoặc dùng biểu thức <code>ORD|HOA HONG|HH</code> để bắt cả <strong>tiền khách trả đơn</strong> lẫn <strong>tiền chủ xưởng chuyển quyết toán hoa hồng</strong>.</li>
-                    <li>Mục <strong>Actions</strong> (Hành động): bấm kính lúp <strong>🔍</strong> gõ <code>HTTP</code> (hoặc vào <em>Tương tác Web → Yêu cầu HTTP</em>) → Method: <strong>POST</strong> → dán <strong>Link Webhook</strong> ở trên vào ô URL.</li>
-                    <li>Chọn <strong>Content Type</strong>: <code>application/json</code> → ô Body điền: <code>{"text":"{not_title} {notification}"}</code> (chọn từ nút <code>...</code> Magic Text của MacroDroid) → bấm dấu <strong>✓</strong> lưu Macro.</li>
+                    <li>Tải app <strong>MacroDroid</strong> trên CH Play, bấm <strong>Add Macro</strong>.</li>
+                    <li>Mục <strong>Triggers</strong>: chọn <em>Device Events &rarr; Notification Received</em>, chọn app ngân hàng (hệ thống tự nhận mã <code>ORD|HOA HONG|HH</code>).</li>
+                    <li>Mục <strong>Actions</strong>: chọn <em>HTTP Request</em>, Method <strong>POST</strong>, dán Link Webhook ở trên vào URL.</li>
+                    <li><strong>Content Type</strong>: <code>application/json</code>, Body: <code>{"text":"{not_title} {notification}"}</code> rồi lưu Macro.</li>
                   </ol>
                 </details>
               </div>
@@ -799,14 +811,14 @@
         <div id="errorMailSection" style="padding-top:10px;border-top:1px solid var(--border);">
           <div class="info-callout" id="errorMailPreview" style="margin-bottom:10px;"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a id="btnOpenGmailError" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" onclick="return handleErrorMailClick(event, 'Gmail')">✉️ Lưu &amp; Mở Gmail</a>
-            <a id="btnOpenMailtoError" class="btn btn-outline btn-sm" href="#" onclick="return handleErrorMailClick(event, 'App Mail')">📧 Mở App Mail</a>
-            <button type="button" class="btn btn-outline btn-sm" onclick="copyErrorMailBody()">📋 Copy Nội Dung</button>
+            <a id="btnOpenGmailError" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" onclick="return handleErrorMailClick(event, 'Gmail')">Lưu &amp; Mở Gmail</a>
+            <a id="btnOpenMailtoError" class="btn btn-outline btn-sm" href="#" onclick="return handleErrorMailClick(event, 'App Mail')">Mở App Mail</a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="copyErrorMailBody()">Copy nội dung</button>
           </div>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal('errorModal')">Đóng</button>
-          <button type="submit" class="btn btn-danger">💾 Chỉ Lưu Báo Lỗi</button>
+          <button type="submit" class="btn btn-danger">Chỉ Lưu Báo Lỗi</button>
         </div>
       </form>
     </div>
@@ -817,7 +829,7 @@
     <div class="modal-backdrop" onclick="closeModal('doneMailModal')"></div>
     <div class="modal-box">
       <div class="modal-header">
-        <h3>✉️ Gửi Mail Báo Đã In Xong</h3>
+        <h3>Gửi Mail Báo Đã In Xong</h3>
         <button class="modal-close" onclick="closeModal('doneMailModal')">&times;</button>
       </div>
       <div class="form-stack">
@@ -827,13 +839,13 @@
           <input type="text" id="doneMailSubject" oninput="syncDoneMailLinks()" />
         </div>
         <div class="form-group">
-          <label for="doneMailBody">Nội dung gửi khách (có thể sửa thêm địa điểm/giờ nhận)</label>
+          <label for="doneMailBody">Nội dung gửi khách</label>
           <textarea id="doneMailBody" rows="6" oninput="syncDoneMailLinks()"></textarea>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <a id="btnOpenGmailDone" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" onclick="setTimeout(() => closeModal('doneMailModal'), 120)">✉️ Mở Gmail Gửi Ngay</a>
-          <a id="btnOpenMailtoDone" class="btn btn-outline btn-sm" href="#" onclick="setTimeout(() => closeModal('doneMailModal'), 120)">📧 Mở App Mail</a>
-          <button type="button" class="btn btn-outline btn-sm" onclick="copyDoneMailBody()">📋 Copy Nội Dung</button>
+          <a id="btnOpenGmailDone" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" onclick="setTimeout(() => closeModal('doneMailModal'), 120)">Mở Gmail Gửi Ngay</a>
+          <a id="btnOpenMailtoDone" class="btn btn-outline btn-sm" href="#" onclick="setTimeout(() => closeModal('doneMailModal'), 120)">Mở App Mail</a>
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyDoneMailBody()">Copy nội dung</button>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal('doneMailModal')">Để sau</button>
@@ -870,11 +882,11 @@
           <input type="text" id="resubmitNote" placeholder="VD: Em đã fix lưới và mở quyền xem rồi ạ" />
         </div>
         <div class="info-callout" style="margin-bottom:4px;">
-          Lưu ý: Sau khi gửi lại link mới, thứ tự ưu tiên in trong lớp sẽ tính lại từ thời điểm bạn gửi lại file này.
+          Thứ tự ưu tiên in trong lớp sẽ tính lại từ thời điểm cập nhật link mới.
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal('resubmitModal')">Hủy</button>
-          <button type="submit" class="btn btn-primary">Gửi Lại Link Mới</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitResubmit">Gửi Lại Link Mới</button>
         </div>
       </form>
     </div>
@@ -1022,21 +1034,21 @@
     <div class="modal-backdrop" onclick="closeModal('openingBalanceModal')"></div>
     <div class="modal-box">
       <div class="modal-header">
-        <h3>✏️ Chỉnh Số Dư Trước Khi Lập Web</h3>
+        <h3>Chỉnh Số Dư Ban Đầu</h3>
         <button class="modal-close" onclick="closeModal('openingBalanceModal')">&times;</button>
       </div>
       <form id="openingBalanceForm" class="form-stack">
         <div id="openingBalanceFormulaInfo" class="info-callout"></div>
         <div class="form-group">
-          <label for="inpRealBankNow">Cách nhanh: Nhập tổng tiền hiện có trong ngân hàng / quỹ (VNĐ)</label>
+          <label for="inpRealBankNow">Tổng tiền hiện có thực tế (VNĐ)</label>
           <div class="copy-row">
             <input type="number" id="inpRealBankNow" step="1000" class="mono-input" placeholder="VD: 500000" />
             <button type="button" class="btn btn-outline btn-sm" onclick="calcOpeningFromRealBank()">Tự tính</button>
           </div>
-          <span class="muted-text" style="font-size:12px;">Bấm "Tự tính" để web tự suy ra số dư có sẵn trước khi lập web cho khớp đúng số tiền hiện tại của bạn.</span>
+          <span class="muted-text" style="font-size:12px;">Bấm "Tự tính" để tự suy ra số dư trước khi lập web cho khớp số tiền hiện tại.</span>
         </div>
         <div class="form-group">
-          <label for="inpOpeningBalance">Hoặc nhập trực tiếp Số dư trước khi lập web (VNĐ) <span class="req">*</span></label>
+          <label for="inpOpeningBalance">Hoặc nhập số dư ban đầu (VNĐ) <span class="req">*</span></label>
           <input type="number" id="inpOpeningBalance" required step="1000" class="mono-input" placeholder="0" />
         </div>
         <div class="modal-actions">
@@ -1049,6 +1061,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261205o"></script>
+  <script defer src="/app.js?v=20261205p"></script>
 </body>
 </html>

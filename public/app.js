@@ -212,7 +212,32 @@ function animateManagerTableRows() {
   ScrollTrigger.refresh();
 }
 
+function syncThemeUI() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const moon = document.getElementById('themeIconMoon');
+  const sun = document.getElementById('themeIconSun');
+  const label = document.getElementById('themeToggleLabel');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (moon) moon.classList.toggle('hidden', isDark);
+  if (sun) sun.classList.toggle('hidden', !isDark);
+  if (label) label.textContent = isDark ? 'Sáng' : 'Tối';
+  if (meta) meta.setAttribute('content', isDark ? '#12100E' : '#F37021');
+}
+
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const next = isDark ? 'light' : 'dark';
+  if (next === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+  }
+  try { localStorage.setItem('p3d_theme', next); } catch {}
+  syncThemeUI();
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+  syncThemeUI();
   renderDriveLinkRows();
   bindEvents();
   initGsapAnimations();
@@ -353,11 +378,11 @@ function formatTime(iso) {
 }
 
 function statusBadgeHtml(order) {
-  if (order.status === 'error') return '<span class="badge badge-red">⚠️ File lỗi - Cần sửa lại</span>';
-  if (order.status === 'delivered') return '<span class="badge badge-purple">📦 Đã giao</span>';
-  if (order.isPrinted || order.status === 'done') return '<span class="badge badge-green">✓ Đã in xong</span>';
-  if (order.status === 'printing') return '<span class="badge badge-blue">🖨️ Đang in</span>';
-  return '<span class="badge badge-amber">⏳ Chờ xử lý</span>';
+  if (order.status === 'error') return '<span class="badge badge-red">File lỗi</span>';
+  if (order.status === 'delivered') return '<span class="badge badge-purple">Đã giao</span>';
+  if (order.isPrinted || order.status === 'done') return '<span class="badge badge-green">Đã in xong</span>';
+  if (order.status === 'printing') return '<span class="badge badge-blue">Đang in</span>';
+  return '<span class="badge badge-amber">Chờ xử lý</span>';
 }
 
 async function apiFetch(url, options = {}) {
@@ -365,7 +390,7 @@ async function apiFetch(url, options = {}) {
   if (state.token) {
     headers['Authorization'] = 'Bearer ' + state.token;
   }
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { cache: 'no-store', ...options, headers });
   const text = await res.text();
   let data = {};
   try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text }; }
@@ -615,7 +640,7 @@ function renderSavedStudentBanner() {
     const unpaidQuoted = myFiles.filter(o => Number(o.quotePrice || 0) > 0 && !o.isPaid);
     if (unpaidQuoted.length >= 2) {
       const total = unpaidQuoted.reduce((s, o) => s + Math.round(Number(o.quotePrice || 0)), 0);
-      bulkBtn.textContent = `💳 Trả gộp ${unpaidQuoted.length} đơn (${formatMoney(total)})`;
+      bulkBtn.textContent = `Trả gộp ${unpaidQuoted.length} đơn (${formatMoney(total)})`;
       bulkBtn.classList.remove('hidden');
     } else {
       bulkBtn.classList.add('hidden');
@@ -689,7 +714,7 @@ async function handleOrderSubmit(e) {
 
   const btn = document.getElementById('btnSubmitOrder');
   btn.disabled = true;
-  btn.innerHTML = '<span>⏳ Đang gửi đơn...</span>';
+  btn.innerHTML = '<span>Đang gửi đơn...</span>';
 
   try {
     const data = await apiFetch('/api/public/orders', {
@@ -872,10 +897,10 @@ function renderCustomerOrders(animate = true) {
         <div class="cust-order-main">
           <div class="cust-order-title">
             ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in trong lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span>` : ''}
-            <span>📄 ${esc(o.fileName)}</span>
+            <span>${esc(o.fileName)}</span>
             ${statusBadgeHtml(o)}
-            ${o.isPaid ? (o.paymentMethod === 'cash' ? '<span class="badge badge-green">💵 Đã thanh toán (Tiền mặt)</span>' : '<span class="badge badge-blue">💳 Đã thanh toán (CK)</span>') : ''}
-            ${o.resubmitCount > 0 && o.status === 'pending' ? `<span class="badge badge-blue">🔄 Đã gửi lại link</span>` : ''}
+            ${o.isPaid ? (o.paymentMethod === 'cash' ? '<span class="badge badge-green">Đã TT (Tiền mặt)</span>' : '<span class="badge badge-blue">Đã TT (CK)</span>') : ''}
+            ${o.resubmitCount > 0 && o.status === 'pending' ? '<span class="badge badge-blue">Đã gửi lại link</span>' : ''}
             ${isMine ? '<span class="tag-me">Của bạn</span>' : ''}
           </div>
           <div class="cust-order-sub">
@@ -884,15 +909,15 @@ function renderCustomerOrders(animate = true) {
           <div class="cust-order-sub">
             ${esc(o.material || 'PLA')}${o.color ? ' • ' + esc(o.color) : ''} • SL: ${o.quantity || 1} • ${formatTime(o.createdAt)}
           </div>
-          ${isMine && o.customerNote ? `<div class="cust-order-sub">📝 ${esc(o.customerNote)}</div>` : ''}
+          ${isMine && o.customerNote ? `<div class="cust-order-sub">Ghi chú: ${esc(o.customerNote)}</div>` : ''}
           ${isErr && isMine ? `
             <div class="error-callout">
-              <div><strong>⚠️ Lỗi:</strong> ${esc(o.errorReason || 'File cần chỉnh sửa lại')}</div>
+              <div><strong>Lỗi:</strong> ${esc(o.errorReason || 'File cần chỉnh sửa lại')}</div>
               <div style="margin-top:8px;">
-                <button type="button" class="btn btn-danger btn-xs" onclick="openResubmitModal('${esc(o.id)}')">🔄 Gửi lại link mới</button>
+                <button type="button" class="btn btn-danger btn-xs" onclick="openResubmitModal('${esc(o.id)}')">Gửi lại link mới</button>
               </div>
             </div>
-          ` : (isErr ? `<div class="muted-text" style="color:var(--danger);margin-top:4px;">⚠️ File lỗi (nhập MSSV ở trên để xem &amp; sửa)</div>` : '')}
+          ` : (isErr ? '<div class="muted-text" style="color:var(--danger);margin-top:4px;">File lỗi (nhập MSSV ở trên để xem &amp; sửa)</div>' : '')}
         </div>
         <div class="cust-order-quote">
           ${isMine ? (
@@ -901,13 +926,13 @@ function renderCustomerOrders(animate = true) {
               : `<div class="price-pending">Chờ báo giá</div>`
           ) : (
             o.hasQuote
-              ? `<div class="price-locked">🔒 Đã báo giá</div>`
+              ? `<div class="price-locked">Đã báo giá</div>`
               : `<div class="price-pending">Chờ báo giá</div>`
           )}
-          ${isMine && (o.weightGrams || o.printHours) ? `<div class="muted-text">${o.weightGrams ? o.weightGrams + 'g' : ''}${o.weightGrams && o.printHours ? ' • ' : ''}${o.printHours ? o.printHours + 'h in' : ''}</div>` : ''}
-          ${isMine && o.quoteNote ? `<div class="muted-text" style="max-width:220px;">💬 ${esc(o.quoteNote)}</div>` : ''}
+          ${isMine && (o.weightGrams || o.printHours) ? `<div class="muted-text">${o.weightGrams ? o.weightGrams + 'g' : ''}${o.weightGrams && o.printHours ? ' • ' : ''}${o.printHours ? o.printHours + 'h' : ''}</div>` : ''}
+          ${isMine && o.quoteNote ? `<div class="muted-text" style="max-width:220px;">${esc(o.quoteNote)}</div>` : ''}
           ${hasPrice && !o.isPaid ? `
-            <button type="button" class="btn btn-primary btn-xs" style="margin-top:4px;" onclick="openQrPayModal('${esc(o.id)}')">💳 Thanh Toán QR</button>
+            <button type="button" class="btn btn-primary btn-xs" style="margin-top:4px;" onclick="openQrPayModal('${esc(o.id)}')">Thanh Toán QR</button>
           ` : ''}
         </div>
       </div>
@@ -926,7 +951,7 @@ function openResubmitModal(orderId) {
   if (!o) return;
   document.getElementById('resubmitOrderId').value = o.id;
   document.getElementById('resubmitErrorBanner').innerHTML =
-    `<strong>⚠️ Lỗi xưởng báo cho "${esc(o.fileName)}":</strong><br/>${esc(o.errorReason || 'Vui lòng sửa lại file và gửi link mới')}`;
+    `<strong>Lỗi xưởng báo cho "${esc(o.fileName)}":</strong><br/>${esc(o.errorReason || 'Vui lòng sửa lại file và gửi link mới')}`;
   document.getElementById('resubmitStudentId').value =
     (state.savedStudent && state.savedStudent.studentId) ? state.savedStudent.studentId : (o.studentId || '');
   document.getElementById('resubmitFileName').value = o.fileName || '';
@@ -943,6 +968,11 @@ async function handleResubmitSubmit(e) {
   const fileName = document.getElementById('resubmitFileName').value.trim();
   const driveLink = document.getElementById('resubmitDriveLink').value.trim();
   const customerNote = document.getElementById('resubmitNote').value.trim();
+  const btn = document.getElementById('btnSubmitResubmit');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Đang cập nhật...';
+  }
 
   try {
     const payload = { studentId, driveLink, fileName };
@@ -952,11 +982,41 @@ async function handleResubmitSubmit(e) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
+
+    const patchNormalized = (prev) => ({
+      ...prev,
+      ...(res.order || {}),
+      driveLink,
+      fileName: fileName || (res.order && res.order.fileName) || prev.fileName,
+      status: 'pending',
+      isPrinted: false,
+      errorReason: '',
+      resubmitCount: (res.order && typeof res.order.resubmitCount === 'number')
+        ? res.order.resubmitCount
+        : (Number(prev.resubmitCount || 0) + 1)
+    });
+
+    state.publicOrders = state.publicOrders.map(o => (o.id === id ? patchNormalized(o) : o));
+    if (Array.isArray(state.mgrOrders) && state.mgrOrders.length > 0) {
+      state.mgrOrders = state.mgrOrders.map(o => (o.id === id ? patchNormalized(o) : o));
+    }
+    deepLinkTargetOrderIds.delete(id);
+    const statusFilter = document.getElementById('custStatusFilter');
+    if (statusFilter && statusFilter.value === 'error') statusFilter.value = 'all';
+
+    try { localStorage.removeItem('p3d_public_cache'); } catch {}
     closeModal('resubmitModal');
-    showToast(res.message || 'Đã gửi lại link mới!', 'success');
+    renderPublicState(false);
+    if (state.session) renderManagerOrders();
+    showToast(res.message || 'Đã cập nhật link mới! Đơn trở về Chờ xử lý.', 'success');
     await refreshPublicData(true);
   } catch (err) {
     showToast(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Gửi Lại Link Mới';
+    }
   }
 }
 
@@ -1006,7 +1066,7 @@ function openQrPayModal(orderId) {
       ${accName ? `<div class="qr-detail-row"><span>Chủ tài khoản:</span><strong>${esc(accName)}</strong></div>` : ''}
       <div class="qr-detail-row">
         <span>Số tiền:</span>
-        <span><strong style="color:#dc2626;font-size:15px;">${formatMoney(amount)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${amount}')">Copy</button></span>
+        <span><strong style="color:var(--danger);font-size:15px;">${formatMoney(amount)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${amount}')">Copy</button></span>
       </div>
       <div class="qr-detail-row">
         <span>Nội dung CK:</span>
@@ -1100,7 +1160,7 @@ function openBulkQrPayModal(targetIds = null) {
   const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accNo)}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(accName)}`;
   const bankLabel = BANK_NAMES[bankCode] || bankCode;
   const itemsListHtml = ordersToPay
-    .map(o => `<div class="qr-detail-row"><span>📄 ${esc(o.fileName)}</span><strong>${formatMoney(o.quotePrice)}</strong></div>`)
+    .map(o => `<div class="qr-detail-row"><span>${esc(o.fileName)}</span><strong>${formatMoney(o.quotePrice)}</strong></div>`)
     .join('');
 
   box.innerHTML = `
@@ -1117,7 +1177,7 @@ function openBulkQrPayModal(targetIds = null) {
       ${accName ? `<div class="qr-detail-row"><span>Chủ tài khoản:</span><strong>${esc(accName)}</strong></div>` : ''}
       <div class="qr-detail-row">
         <span>Tổng cộng (${ordersToPay.length} đơn):</span>
-        <span><strong style="color:#dc2626;font-size:15px;">${formatMoney(amount)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${amount}')">Copy</button></span>
+        <span><strong style="color:var(--danger);font-size:15px;">${formatMoney(amount)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${amount}')">Copy</button></span>
       </div>
       <div class="qr-detail-row">
         <span>Nội dung CK:</span>
@@ -1414,8 +1474,8 @@ function renderManagerClassSidebar() {
   let html = `
     <div class="mgr-class-item ${state.mgrSelectedClassId === 'all' ? 'active' : ''}" onclick="selectManagerClass('all')">
       <div>
-        <div class="mgr-class-name">📚 Tất cả các lớp</div>
-        <div class="mgr-class-meta">${totalCount} đơn • ${totalDone} đã in xong</div>
+        <div class="mgr-class-name">Tất cả các lớp</div>
+        <div class="mgr-class-meta">${totalCount} đơn • ${totalDone} xong</div>
       </div>
     </div>
   `;
@@ -1430,8 +1490,8 @@ function renderManagerClassSidebar() {
           <div class="mgr-class-meta">${clsOrders.length} đơn • ${doneCnt} xong</div>
         </div>
         <div class="mgr-class-actions" onclick="event.stopPropagation()">
-          <button class="icon-btn" title="Đổi tên lớp" onclick="openRenameClassModal('${esc(c.id)}')">✏️</button>
-          ${clsOrders.length === 0 ? `<button class="icon-btn" title="Xóa lớp trống" onclick="deleteClass('${esc(c.id)}')">🗑️</button>` : ''}
+          <button class="btn btn-outline btn-xs" title="Đổi tên lớp" onclick="openRenameClassModal('${esc(c.id)}')">Sửa</button>
+          ${clsOrders.length === 0 ? `<button class="btn btn-danger-outline btn-xs" title="Xóa lớp trống" onclick="deleteClass('${esc(c.id)}')">Xóa</button>` : ''}
         </div>
       </div>
     `;
@@ -1485,9 +1545,9 @@ function renderManagerOrders() {
   ).join('');
 
   const mgrOptions = (selectedMgrId) => {
-    let opts = `<option value="">-- Chưa gán phụ trách --</option>`;
+    let opts = `<option value="">-- Chưa gán --</option>`;
     for (const m of state.managers) {
-      opts += `<option value="${esc(m.id)}" ${m.id === selectedMgrId ? 'selected' : ''}>👤 ${esc(m.name)}</option>`;
+      opts += `<option value="${esc(m.id)}" ${m.id === selectedMgrId ? 'selected' : ''}>${esc(m.name)}</option>`;
     }
     return opts;
   };
@@ -1505,7 +1565,7 @@ function renderManagerOrders() {
         <td>
           <div><strong>${esc(o.studentName)}</strong></div>
           <div class="muted-text">MSSV: <code>${esc(o.studentId)}</code></div>
-          ${o.customerEmail ? `<div class="muted-text mono-text" style="font-size:11.5px;">✉️ ${esc(o.customerEmail)}</div>` : ''}
+          ${o.customerEmail ? `<div class="muted-text mono-text" style="font-size:11.5px;">${esc(o.customerEmail)}</div>` : ''}
           <div style="margin-top:4px;">
             <select class="status-mini-select" title="Chuyển lớp" onchange="changeOrderClass('${esc(o.id)}', this.value)">
               ${classOptions(o.classId)}
@@ -1516,69 +1576,69 @@ function renderManagerOrders() {
           <div>
             ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in theo lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span> ` : ''}
             <strong>${esc(o.fileName)}</strong>
-            ${o.resubmitCount > 0 ? `<span class="badge badge-blue">🔄 Gửi lại lần ${o.resubmitCount}</span>` : ''}
+            ${o.resubmitCount > 0 ? `<span class="badge badge-blue">Gửi lại lần ${o.resubmitCount}</span>` : ''}
           </div>
           <div class="muted-text">${formatTime(o.createdAt)}</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">⬇️ Tải File</button>
-            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Drive</a>
-            <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy không dấu, không cách, kèm lớp">🏷️ Copy Tên+MSSV+Lớp</button>
+            <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">Tải file</button>
+            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">Drive</a>
+            <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy không dấu, không cách, kèm lớp">Copy Tên+MSSV+Lớp</button>
           </div>
-          ${isErr && o.errorReason ? `<div class="error-callout">⚠️ ${esc(o.errorReason)}</div>` : ''}
+          ${isErr && o.errorReason ? `<div class="error-callout">${esc(o.errorReason)}</div>` : ''}
         </td>
         <td>
           <div>${esc(o.material || 'PLA')} ${o.color ? '• ' + esc(o.color) : ''}</div>
           <div class="muted-text">SL: <strong>${o.quantity || 1}</strong></div>
-          ${o.customerNote ? `<div class="muted-text" style="max-width:180px;">📝 ${esc(o.customerNote)}</div>` : ''}
+          ${o.customerNote ? `<div class="muted-text" style="max-width:180px;">Ghi chú: ${esc(o.customerNote)}</div>` : ''}
         </td>
         <td>
           <div class="inline-quote-wrap">
             <input type="number" class="inline-price-input" id="price_${esc(o.id)}" value="${o.quotePrice !== null && o.quotePrice !== undefined ? o.quotePrice : ''}" placeholder="Giá VNĐ" min="0" step="1000" />
-            <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh" onclick="saveInlinePrice('${esc(o.id)}')">💾</button>
-            <button type="button" class="btn btn-primary btn-xs" title="Tính tiền theo gram/giờ" onclick="openQuoteModal('${esc(o.id)}')">🧮 Tính</button>
+            <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh" onclick="saveInlinePrice('${esc(o.id)}')">Lưu</button>
+            <button type="button" class="btn btn-primary btn-xs" title="Tính tiền theo gram/giờ" onclick="openQuoteModal('${esc(o.id)}')">Tính</button>
           </div>
-          ${(o.weightGrams || o.printHours) ? `<div class="muted-text" style="margin-top:3px;">⚖️ ${o.weightGrams || 0}g • ⏱️ ${o.printHours || 0}h</div>` : ''}
+          ${(o.weightGrams || o.printHours) ? `<div class="muted-text" style="margin-top:3px;">${o.weightGrams || 0}g • ${o.printHours || 0}h</div>` : ''}
           ${o.quoteNote ? `<div class="muted-text" style="margin-top:2px;">${esc(o.quoteNote)}</div>` : ''}
         </td>
         <td>
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
             <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" ${(!hasQuote && !o.isPrinted) ? 'style="opacity:0.65;" title="Cần báo giá trước khi tích đã in xong"' : ''} onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
-              ${o.isPrinted ? '✓ Đã in xong' : (hasQuote ? '○ Tích đã in xong' : '🔒 Báo giá trước')}
+              ${o.isPrinted ? 'Đã in xong' : (hasQuote ? 'Đánh dấu đã in' : 'Báo giá trước')}
             </button>
             ${isOwnerSession() ? `
-              <select class="status-mini-select" title="Trạng thái thanh toán của khách (tiền mặt vẫn tính hoa hồng 30%)" onchange="changeOrderPaymentMethod('${esc(o.id)}', this.value)">
-                <option value="" ${!o.isPaid ? 'selected' : ''}>○ Chưa thanh toán</option>
-                <option value="transfer" ${o.isPaid && o.paymentMethod !== 'cash' ? 'selected' : ''}>💳 Đã TT (Chuyển khoản)</option>
-                <option value="cash" ${o.isPaid && o.paymentMethod === 'cash' ? 'selected' : ''}>💵 Đã TT (Tiền mặt)</option>
+              <select class="status-mini-select" title="Trạng thái thanh toán" onchange="changeOrderPaymentMethod('${esc(o.id)}', this.value)">
+                <option value="" ${!o.isPaid ? 'selected' : ''}>Chưa thanh toán</option>
+                <option value="transfer" ${o.isPaid && o.paymentMethod !== 'cash' ? 'selected' : ''}>Đã TT (CK)</option>
+                <option value="cash" ${o.isPaid && o.paymentMethod === 'cash' ? 'selected' : ''}>Đã TT (Tiền mặt)</option>
               </select>
             ` : `
               <span class="badge ${o.isPaid ? (o.paymentMethod === 'cash' ? 'badge-green' : 'badge-blue') : 'badge-gray'}">
-                ${o.isPaid ? (o.paymentMethod === 'cash' ? '💵 Đã TT (Tiền mặt)' : '💳 Đã TT (CK)') : '○ Chưa thanh toán'}
+                ${o.isPaid ? (o.paymentMethod === 'cash' ? 'Đã TT (Tiền mặt)' : 'Đã TT (CK)') : 'Chưa thanh toán'}
               </span>
             `}
             <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
               <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
-              <option value="error" ${o.status === 'error' ? 'selected' : ''}>⚠️ File lỗi</option>
+              <option value="error" ${o.status === 'error' ? 'selected' : ''}>File lỗi</option>
               <option value="printing" ${o.status === 'printing' ? 'selected' : ''}>Đang in</option>
               <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>
               <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Đã giao khách</option>
             </select>
             ${isOwnerSession() ? `
-              <select class="status-mini-select" title="Người phụ trách chia hoa hồng 30%" onchange="changeOrderAssignee('${esc(o.id)}', this.value)">
+              <select class="status-mini-select" title="Người phụ trách chia hoa hồng" onchange="changeOrderAssignee('${esc(o.id)}', this.value)">
                 ${mgrOptions(o.assignedToId)}
               </select>
             ` : `
-              <span class="badge badge-gray">👤 ${esc(o.assignedToName || 'Chưa gán')}</span>
+              <span class="badge badge-gray">${esc(o.assignedToName || 'Chưa gán')}</span>
             `}
-            ${o.commissionPaid ? '<span class="badge badge-green">💸 Đã trả hoa hồng</span>' : ''}
+            ${o.commissionPaid ? '<span class="badge badge-green">Đã trả hoa hồng</span>' : ''}
           </div>
         </td>
         <td>
           <div style="display:flex;flex-direction:column;gap:5px;">
-            <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">⚠️ Báo lỗi</button>
-            ${isErr ? `<button type="button" class="btn btn-primary btn-xs" onclick="openErrorModal('${esc(o.id)}')">✉️ Mail lỗi</button>` : ''}
-            ${(o.isPrinted || o.status === 'done' || o.status === 'delivered') ? `<button type="button" class="btn btn-success btn-xs" onclick="openDoneMailModal('${esc(o.id)}')">✉️ Mail xong</button>` : ''}
-            <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">🗑️ Xóa</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">Báo lỗi</button>
+            ${isErr ? `<button type="button" class="btn btn-primary btn-xs" onclick="openErrorModal('${esc(o.id)}')">Mail lỗi</button>` : ''}
+            ${(o.isPrinted || o.status === 'done' || o.status === 'delivered') ? `<button type="button" class="btn btn-success btn-xs" onclick="openDoneMailModal('${esc(o.id)}')">Mail xong</button>` : ''}
+            <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">Xóa</button>
           </div>
         </td>
       </tr>
@@ -1615,7 +1675,7 @@ async function downloadRenamedOrder(orderId, btnEl) {
   const origText = btnEl ? btnEl.textContent : '';
   if (btnEl) {
     btnEl.disabled = true;
-    btnEl.textContent = '⏳ Đang tải...';
+    btnEl.textContent = 'Đang tải...';
   }
   try {
     const res = await fetch('/api/admin/orders/' + encodeURIComponent(orderId) + '/download', {
@@ -1734,7 +1794,7 @@ async function changeOrderStatus(orderId, newStatus) {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: newStatus })
+      body: JSON.stringify(newStatus !== 'error' ? { status: newStatus, errorReason: '' } : { status: newStatus })
     });
     showToast('Đã cập nhật trạng thái!', 'success');
     await loadManagerDashboard();
@@ -2008,8 +2068,8 @@ function openBulkDoneMailModal(customIds = null) {
   activeDoneMailRecipient = info.to;
   const first = orders[0];
   document.getElementById('doneMailSummary').innerHTML = info.to
-    ? `<strong>✉️ Mail gộp ${orders.length} đơn tới:</strong> <code>${esc(info.to)}</code> • ${esc(first.studentName)} (${esc(first.studentId)})`
-    : `<strong>⚠️ Đơn chưa có Email khách</strong> (${esc(first.studentName)} - ${orders.length} đơn). Bấm "Mở Gmail Gửi Ngay" rồi tự điền địa chỉ nhận.`;
+    ? `<strong>Mail gộp ${orders.length} đơn tới:</strong> <code>${esc(info.to)}</code> • ${esc(first.studentName)} (${esc(first.studentId)})`
+    : `<strong>Chưa có Email khách</strong> (${esc(first.studentName)} - ${orders.length} đơn).`;
   document.getElementById('doneMailSubject').value = info.subject;
   document.getElementById('doneMailBody').value = info.body;
   syncDoneMailLinks();
@@ -2023,8 +2083,8 @@ function openDoneMailModal(orderId) {
   activeDoneMailRecipient = info.to;
 
   document.getElementById('doneMailSummary').innerHTML = info.to
-    ? `<strong>✉️ Người nhận:</strong> <code>${esc(info.to)}</code> • ${esc(o.studentName)} (${esc(o.studentId)})`
-    : `<strong>⚠️ Đơn này chưa có Email khách</strong> (${esc(o.studentName)}). Bấm "Mở Gmail Gửi Ngay" rồi tự điền địa chỉ nhận.`;
+    ? `<strong>Người nhận:</strong> <code>${esc(info.to)}</code> • ${esc(o.studentName)} (${esc(o.studentId)})`
+    : `<strong>Đơn chưa có Email khách</strong> (${esc(o.studentName)}).`;
 
   document.getElementById('doneMailSubject').value = info.subject;
   document.getElementById('doneMailBody').value = info.body;
@@ -2055,8 +2115,8 @@ function showErrorMailBox(order, reason) {
 
   const preview = document.getElementById('errorMailPreview');
   preview.innerHTML = info.to
-    ? `<strong>✉️ Mail báo lỗi gửi tới:</strong> <code>${esc(info.to)}</code><br/><span class="muted-text">Bấm <strong>"Lưu &amp; Mở Gmail"</strong> để vừa lưu báo lỗi, vừa mở mail điền sẵn lý do + link cập nhật file, rồi tự đóng cửa sổ này.</span>`
-    : `<strong>⚠️ Đơn này chưa có Email khách</strong>. Bạn vẫn có thể bấm <strong>"Lưu &amp; Mở Gmail"</strong> rồi tự điền địa chỉ nhận.`;
+    ? `<strong>Mail tới:</strong> <code>${esc(info.to)}</code>`
+    : `<strong>Đơn chưa có Email khách</strong> — vẫn có thể bấm "Lưu &amp; Mở Gmail" để tự điền.`;
 
   document.getElementById('btnOpenGmailError').href = info.gmailUrl;
   document.getElementById('btnOpenMailtoError').href = info.mailtoUrl;
@@ -2088,7 +2148,7 @@ function openErrorModal(orderId) {
   if (!o) return;
   document.getElementById('errorOrderId').value = o.id;
   document.getElementById('errorOrderSummary').innerHTML =
-    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)}${o.customerEmail ? ` • ✉️ ${esc(o.customerEmail)}` : ''}`;
+    `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)}${o.customerEmail ? ` • ${esc(o.customerEmail)}` : ''}`;
   document.getElementById('errorReasonInput').value = o.errorReason || '';
   showErrorMailBox(o, o.errorReason || '');
   openModal('errorModal');
@@ -2141,7 +2201,7 @@ async function handleSaveErrorReport(e) {
   try {
     await persistErrorReport(id, errorReason);
     closeModal('errorModal');
-    showToast('Đã lưu báo lỗi! Bấm "✉️ Mail lỗi" trên đơn nếu cần gửi email sau.', 'success');
+    showToast('Đã lưu báo lỗi!', 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
@@ -2224,7 +2284,7 @@ async function runBulkAction(action) {
 // CLASS MANAGEMENT
 // =========================================================
 function openCreateClassModal() {
-  document.getElementById('classModalTitle').textContent = '➕ Thêm Lớp Mới';
+  document.getElementById('classModalTitle').textContent = 'Thêm Lớp Mới';
   document.getElementById('classModalId').value = '';
   document.getElementById('classModalName').value = '';
   document.getElementById('classModalDesc').value = '';
@@ -2235,7 +2295,7 @@ function openCreateClassModal() {
 function openRenameClassModal(clsId) {
   const cls = state.classes.find(c => c.id === clsId);
   if (!cls) return;
-  document.getElementById('classModalTitle').textContent = '✏️ Đổi Tên Lớp';
+  document.getElementById('classModalTitle').textContent = 'Đổi Tên Lớp';
   document.getElementById('classModalId').value = cls.id;
   document.getElementById('classModalName').value = cls.name;
   document.getElementById('classModalDesc').value = cls.description || '';
@@ -2377,7 +2437,7 @@ function renderTeamPanel() {
           <div class="muted-text">STK nhận 30%: <code>${esc(bankLabel)}</code> • Tạo bởi: ${esc(m.createdBy || 'system')}</div>
         </div>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">✏️ STK / %</button>
+          <button class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">STK / %</button>
           ${!isSelf ? `
             <button class="btn btn-outline btn-xs" onclick="toggleManagerActive('${esc(m.id)}', ${!m.active})">${m.active ? 'Tạm khóa' : 'Mở khóa'}</button>
             <button class="btn btn-danger-outline btn-xs" onclick="deleteManager('${esc(m.id)}')">Thu hồi</button>
@@ -2764,9 +2824,9 @@ function renderCommissionPanel() {
         <div class="comm-actions">
           ${b.commUnpaid > 0 && (ownerView || isSelf) ? `
             <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(m.id)}', '${esc(b.unpaidIds.join(','))}', ${b.commUnpaid})">
-              ${ownerView ? `💳 Hiện QR Trả ${b.commUnpaid.toLocaleString('vi-VN')}đ` : `💳 Xem QR Nhận ${b.commUnpaid.toLocaleString('vi-VN')}đ`}
+              ${ownerView ? `QR Trả ${b.commUnpaid.toLocaleString('vi-VN')}đ` : `QR Nhận ${b.commUnpaid.toLocaleString('vi-VN')}đ`}
             </button>
-          ` : (b.commUnpaid > 0 ? `<span class="badge badge-amber">⏳ Chờ Chủ xưởng chuyển ${b.commUnpaid.toLocaleString('vi-VN')}đ</span>` : `<span class="badge badge-green">✓ Không còn nợ hoa hồng</span>`)}
+          ` : (b.commUnpaid > 0 ? `<span class="badge badge-amber">Chờ Chủ xưởng CK ${b.commUnpaid.toLocaleString('vi-VN')}đ</span>` : `<span class="badge badge-green">Đã quyết toán hết</span>`)}
         </div>
       </div>
     `;
@@ -2802,34 +2862,34 @@ function renderCommissionPanel() {
           <div><strong>${esc(o.fileName)}</strong></div>
           <div class="muted-text">${esc(o.studentName)} (${esc(o.studentId)}) • ${esc(o.className)}</div>
           <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
-            <span class="badge badge-green">✓ Đã hoàn thành</span>
+            <span class="badge badge-green">Đã hoàn thành</span>
             ${o.isPaid
               ? (o.paymentMethod === 'cash'
-                ? '<span class="badge badge-green">💵 Khách trả tiền mặt</span>'
-                : '<span class="badge badge-blue">💳 Khách đã chuyển khoản</span>')
-              : '<span class="badge badge-amber">⏳ Chờ xác nhận tiền khách</span>'}
+                ? '<span class="badge badge-green">Tiền mặt</span>'
+                : '<span class="badge badge-blue">Chuyển khoản</span>')
+              : '<span class="badge badge-amber">Chờ khách TT</span>'}
           </div>
         </td>
         <td>
-          ${o.assignedToName ? `<strong>${esc(o.assignedToName)}</strong> <span class="badge badge-amber">${rate}%</span>` : '<span class="badge badge-red">Chưa gán người</span>'}
+          ${o.assignedToName ? `<strong>${esc(o.assignedToName)}</strong> <span class="badge badge-amber">${rate}%</span>` : '<span class="badge badge-red">Chưa gán</span>'}
         </td>
         <td class="mono-text"><strong>${price.toLocaleString('vi-VN')} đ</strong></td>
         <td class="mono-text">${shop.toLocaleString('vi-VN')} đ</td>
-        <td class="mono-text" style="color:var(--accent-hover);"><strong>${comm.toLocaleString('vi-VN')} đ</strong></td>
+        <td class="mono-text" style="color:var(--accent-text);"><strong>${comm.toLocaleString('vi-VN')} đ</strong></td>
         <td>
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
             ${!o.isPaid ? '<span class="badge badge-gray">Chờ khách TT</span>' : (
               ownerView ? `
                 <button type="button" class="done-toggle-btn ${o.commissionPaid ? 'checked' : ''}" onclick="toggleOrderCommissionPaid('${esc(o.id)}', ${!o.commissionPaid})">
-                  ${o.commissionPaid ? '✓ Đã trả ' + rate + '%' : '○ Đánh dấu đã trả'}
+                  ${o.commissionPaid ? 'Đã trả ' + rate + '%' : 'Đánh dấu đã trả'}
                 </button>
               ` : `
-                <span class="badge ${o.commissionPaid ? 'badge-green' : 'badge-amber'}">${o.commissionPaid ? '✓ Đã nhận ' + rate + '%' : '○ Chờ chủ xưởng chuyển'}</span>
+                <span class="badge ${o.commissionPaid ? 'badge-green' : 'badge-amber'}">${o.commissionPaid ? 'Đã nhận ' + rate + '%' : 'Chờ chuyển'}</span>
               `
             )}
             ${canViewOrderQr ? `
               <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(o.assignedToId)}', '${esc(o.id)}', ${comm})">
-                💳 QR ${comm.toLocaleString('vi-VN')}đ
+                QR ${comm.toLocaleString('vi-VN')}đ
               </button>
             ` : ''}
           </div>
@@ -2944,7 +3004,7 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
   box.innerHTML = `
     <img class="qr-img" src="${qrUrl}" alt="QR Trả Hoa Hồng VietQR" />
     <div class="muted-text">Quét để chuyển tổng hoa hồng ${rate}% (${orderIds.length} đơn) cho <strong>${esc(m.name)}</strong></div>
-    ${cashCount > 0 ? `<div class="info-callout" style="width:100%;text-align:left;">💵 Bao gồm <strong>${cashCount} đơn khách trả tiền mặt</strong> — vẫn tạo mã QR chuyển ${rate}% hoa hồng cho quản lý.</div>` : ''}
+    ${cashCount > 0 ? `<div class="info-callout" style="width:100%;text-align:left;">Bao gồm <strong>${cashCount} đơn khách trả tiền mặt</strong> — vẫn tạo QR chuyển ${rate}% hoa hồng.</div>` : ''}
     <div class="qr-details">
       <div class="qr-detail-row"><span>Ngân hàng:</span><strong>${esc(bankLabel)}</strong></div>
       <div class="qr-detail-row"><span>Số tài khoản:</span><span><strong>${esc(m.bankAccountNo)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(m.bankAccountNo)}')">Copy</button></span></div>
@@ -2955,7 +3015,7 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
     ${renderWaitStatusHtml('Đang tự động kiểm tra chuyển khoản quyết toán mỗi 3 giây...')}
     ${ownerView ? `
       <button type="button" class="btn btn-success btn-lg" style="width:100%;" onclick="settleCommissionOrders('${esc(m.id)}', '${esc(idsCsv)}')">
-        ✓ Xác Nhận Thủ Công (Quyết Toán ${orderIds.length} Đơn)
+        Xác Nhận Thủ Công (Quyết Toán ${orderIds.length} Đơn)
       </button>
     ` : `
       <div class="info-callout" style="width:100%;text-align:left;">
@@ -3180,7 +3240,7 @@ function renderFinancePanel() {
           <div class="muted-text">${ex.note ? esc(ex.note) + ' • ' : ''}${formatTime(ex.createdAt)}${ex.createdBy ? ' • ' + esc(ex.createdBy) : ''}</div>
         </td>
         <td class="mono-text" style="color:var(--danger);font-weight:600;">−${Number(ex.amount || 0).toLocaleString('vi-VN')} đ</td>
-        ${ownerView ? `<td><button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteExpense('${esc(ex.id)}')">🗑️ Xóa</button></td>` : ''}
+        ${ownerView ? `<td><button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteExpense('${esc(ex.id)}')">Xóa</button></td>` : ''}
       </tr>
     `).join('');
   }
@@ -3197,8 +3257,8 @@ function renderFinancePanel() {
         </td>
         <td>
           ${o.paymentMethod === 'cash'
-            ? '<span class="badge badge-green">💵 Tiền mặt</span>'
-            : '<span class="badge badge-blue">💳 Chuyển khoản</span>'}
+            ? '<span class="badge badge-green">Tiền mặt</span>'
+            : '<span class="badge badge-blue">Chuyển khoản</span>'}
         </td>
         <td>
           <div class="mono-text" style="color:var(--ok);font-weight:600;">+${shopNet.toLocaleString('vi-VN')} đ</div>
