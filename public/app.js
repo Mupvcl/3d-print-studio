@@ -1596,15 +1596,19 @@ function toUnaccentedCompact(str) {
     .trim();
 }
 
-function copyOrderStudentTag(orderId) {
-  const o = state.mgrOrders.find(x => x.id === orderId);
-  if (!o) return;
-  const tag = [
+function buildCompactOrderTag(o) {
+  if (!o) return '';
+  return [
     toUnaccentedCompact(o.studentName),
     toUnaccentedCompact(o.studentId),
     toUnaccentedCompact(o.className)
   ].filter(Boolean).join('_');
-  copyText(tag);
+}
+
+function copyOrderStudentTag(orderId) {
+  const o = state.mgrOrders.find(x => x.id === orderId);
+  if (!o) return;
+  copyText(buildCompactOrderTag(o));
 }
 
 async function downloadRenamedOrder(orderId, btnEl) {
@@ -1627,14 +1631,16 @@ async function downloadRenamedOrder(orderId, btnEl) {
     }
 
     const customHeader = res.headers.get('X-Download-Filename');
-    let filename = '';
+    let headerFilename = '';
     if (customHeader) {
-      try { filename = decodeURIComponent(customHeader); } catch { filename = customHeader; }
+      try { headerFilename = decodeURIComponent(customHeader); } catch { headerFilename = customHeader; }
     }
-    if (!filename) {
-      const o = state.mgrOrders.find(x => x.id === orderId);
-      filename = o ? `${o.studentName} - ${o.studentId}.stl` : 'model.stl';
-    }
+    const o = state.mgrOrders.find(x => x.id === orderId);
+    const extMatch = (headerFilename && headerFilename.match(/(\.[a-zA-Z0-9]{1,8})$/))
+      || (o && o.fileName ? o.fileName.match(/(\.[a-zA-Z0-9]{1,8})$/) : null);
+    const ext = extMatch ? extMatch[1] : '.stl';
+    const baseTag = buildCompactOrderTag(o);
+    const filename = baseTag ? `${baseTag}${ext}` : (headerFilename || 'model.stl');
 
     const blob = await res.blob();
     const blobUrl = URL.createObjectURL(blob);
