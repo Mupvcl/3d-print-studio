@@ -394,6 +394,7 @@ function statusBadgeHtml(order) {
   if (order.status === 'delivered') return '<span class="badge badge-purple">Đã giao</span>';
   if (order.isPrinted || order.status === 'done') return '<span class="badge badge-green">Đã in xong</span>';
   if (order.status === 'printing') return '<span class="badge badge-blue">Đang in</span>';
+  if (order.status === 'on_bed') return '<span class="badge badge-teal">Đã đưa lên bàn in</span>';
   return '<span class="badge badge-amber">Chờ xử lý</span>';
 }
 
@@ -909,7 +910,8 @@ function renderCustomerOrders(animate = true) {
   const filtered = mineOrders.filter(o => {
     if (singleClassView && o.classId !== state.custSelectedClassId) return false;
     if (statusF === 'error' && o.status !== 'error') return false;
-    if (statusF === 'pending' && (o.isPrinted || o.status === 'printing' || o.status === 'delivered' || o.status === 'error')) return false;
+    if (statusF === 'pending' && (o.isPrinted || o.status === 'on_bed' || o.status === 'printing' || o.status === 'delivered' || o.status === 'error')) return false;
+    if (statusF === 'on_bed' && o.status !== 'on_bed') return false;
     if (statusF === 'printing' && o.status !== 'printing') return false;
     if (statusF === 'done' && !o.isPrinted) return false;
     return true;
@@ -1494,7 +1496,7 @@ async function loadManagerDashboard(animate = false) {
 function renderManagerStats() {
   const orders = state.mgrOrders;
   const total = orders.length;
-  const pending = orders.filter(o => o.status === 'pending' || o.status === 'printing').length;
+  const pending = orders.filter(o => o.status === 'pending' || o.status === 'on_bed' || o.status === 'printing').length;
   const errCnt = orders.filter(o => o.status === 'error').length;
   const done = orders.filter(o => o.isPrinted || o.status === 'done' || o.status === 'delivered').length;
   const paidRevenue = orders.reduce((acc, o) => acc + (o.isPaid && o.quotePrice ? Number(o.quotePrice) : 0), 0);
@@ -1658,6 +1660,7 @@ function renderManagerOrders() {
             `}
             <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
               <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
+              <option value="on_bed" ${o.status === 'on_bed' ? 'selected' : ''}>Đã đưa lên bàn in</option>
               <option value="error" ${o.status === 'error' ? 'selected' : ''}>File lỗi</option>
               <option value="printing" ${o.status === 'printing' ? 'selected' : ''}>Đang in</option>
               <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>

@@ -579,11 +579,13 @@ input:focus, select:focus, textarea:focus {
 .badge-amber { background: var(--warn-soft); color: var(--warn); border-color: oklch(80% 0.09 70); }
 .badge-green { background: var(--ok-soft); color: var(--ok); border-color: oklch(78% 0.08 152); }
 .badge-purple { background: var(--surface-subtle); color: var(--ink-secondary); border-color: var(--border); }
+.badge-teal { background: #F0FDFA; color: #0F766E; border-color: #99F6E4; }
 .badge-gray { background: var(--surface-subtle); color: var(--ink-muted); border-color: var(--border); }
 .badge-red { background: var(--danger-soft); color: var(--danger); border-color: oklch(80% 0.09 25); }
 :root[data-theme="dark"] .badge-blue { border-color: #264873; }
 :root[data-theme="dark"] .badge-amber { border-color: #6B4D17; }
 :root[data-theme="dark"] .badge-green { border-color: #1F5B35; }
+:root[data-theme="dark"] .badge-teal { background: #122927; color: #2DD4BF; border-color: #1F4D49; }
 :root[data-theme="dark"] .badge-red { border-color: #7A2B2E; }
 
 /* ==========================================================================
