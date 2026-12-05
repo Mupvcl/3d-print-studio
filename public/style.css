@@ -1279,3 +1279,27 @@ input:focus, select:focus, textarea:focus {
     stroke-dashoffset: 0;
   }
 }
+
+/* ==========================================================================
+   CLASS QUEUE PRIORITY BADGE
+   ========================================================================== */
+.queue-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.queue-badge.is-top {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--line);
+}

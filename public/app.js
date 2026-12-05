@@ -640,13 +640,78 @@ function selectCustomerClass(clsId) {
   renderCustomerOrders(true);
 }
 
+function isOrderCompleted(o) {
+  return Boolean(o && (o.isPrinted || o.status === 'done' || o.status === 'delivered'));
+}
+
+function isOrderActiveInQueue(o) {
+  return Boolean(o) && !isOrderCompleted(o) && o.status !== 'error';
+}
+
+function orderTimestampMs(o) {
+  const t = o && o.createdAt ? Date.parse(o.createdAt) : 0;
+  return Number.isNaN(t) ? 0 : t;
+}
+
+function buildClassQueueMap(orders) {
+  const indexMap = new Map();
+  const byClass = new Map();
+  (orders || []).forEach((o, idx) => {
+    indexMap.set(o.id, idx);
+    if (!isOrderActiveInQueue(o)) return;
+    const key = o.classId || o.className || 'unassigned';
+    if (!byClass.has(key)) byClass.set(key, []);
+    byClass.get(key).push(o);
+  });
+
+  const queueMap = new Map();
+  for (const list of byClass.values()) {
+    list.sort((a, b) => {
+      const diff = orderTimestampMs(a) - orderTimestampMs(b);
+      if (diff !== 0) return diff;
+      // Preserve earliest creation when rows arrive newest-first from API
+      return (indexMap.get(b.id) || 0) - (indexMap.get(a.id) || 0);
+    });
+    list.forEach((o, i) => {
+      queueMap.set(o.id, { rank: i + 1, total: list.length, className: o.className || '' });
+    });
+  }
+  return queueMap;
+}
+
+function sortOrdersByQueueMode(list, mode, singleClassView) {
+  if (mode !== 'fifo_class') return [...list];
+  const tierOf = (o) => (isOrderActiveInQueue(o) ? 0 : (o.status === 'error' ? 1 : 2));
+  return [...list].sort((a, b) => {
+    const ta = tierOf(a);
+    const tb = tierOf(b);
+    if (ta !== tb) return ta - tb;
+    if (ta === 0) {
+      if (!singleClassView) {
+        const clsCmp = String(a.className || '').localeCompare(String(b.className || ''), 'vi');
+        if (clsCmp !== 0) return clsCmp;
+      }
+      return orderTimestampMs(a) - orderTimestampMs(b);
+    }
+    if (ta === 1) {
+      return orderTimestampMs(a) - orderTimestampMs(b);
+    }
+    return orderTimestampMs(b) - orderTimestampMs(a);
+  });
+}
+
 function renderCustomerOrders(animate = true) {
   const q = document.getElementById('custSearchInput').value.trim().toLowerCase();
   const statusF = document.getElementById('custStatusFilter').value;
+  const sortEl = document.getElementById('custSortOrder');
+  const sortMode = sortEl ? sortEl.value : 'newest';
   const listEl = document.getElementById('custOrdersList');
 
+  const queueMap = buildClassQueueMap(state.publicOrders);
+  const singleClassView = state.custSelectedClassId !== 'all';
+
   const filtered = state.publicOrders.filter(o => {
-    if (state.custSelectedClassId !== 'all' && o.classId !== state.custSelectedClassId) return false;
+    if (singleClassView && o.classId !== state.custSelectedClassId) return false;
     if (statusF === 'error' && o.status !== 'error') return false;
     if (statusF === 'pending' && (o.isPrinted || o.status === 'printing' || o.status === 'delivered' || o.status === 'error')) return false;
     if (statusF === 'printing' && o.status !== 'printing') return false;
@@ -663,16 +728,20 @@ function renderCustomerOrders(animate = true) {
     return;
   }
 
-  listEl.innerHTML = filtered.map(o => {
+  const sorted = sortOrdersByQueueMode(filtered, sortMode, singleClassView);
+
+  listEl.innerHTML = sorted.map(o => {
     const isMine = Boolean(o.isMine);
     const isErr = o.status === 'error';
     const priceStr = isMine ? formatMoney(o.quotePrice) : null;
     const hasPrice = isMine && o.quotePrice !== null && o.quotePrice !== undefined && Number(o.quotePrice) > 0;
+    const qInfo = queueMap.get(o.id);
 
     return `
       <div class="cust-order-card ${isMine ? 'is-mine' : ''} ${o.isPrinted ? 'is-done' : ''} ${isErr ? 'is-error' : ''}">
         <div class="cust-order-main">
           <div class="cust-order-title">
+            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in trong lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span>` : ''}
             <span>📄 ${esc(o.fileName)}</span>
             ${statusBadgeHtml(o)}
             ${o.isPaid ? (o.paymentMethod === 'cash' ? '<span class="badge badge-green">💵 Đã thanh toán (Tiền mặt)</span>' : '<span class="badge badge-blue">💳 Đã thanh toán (CK)</span>') : ''}
@@ -1111,10 +1180,15 @@ function selectManagerClass(clsId) {
 function renderManagerOrders() {
   const q = document.getElementById('mgrSearchInput').value.trim().toLowerCase();
   const statusF = document.getElementById('mgrStatusFilter').value;
+  const sortEl = document.getElementById('mgrSortOrder');
+  const sortMode = sortEl ? sortEl.value : 'fifo_class';
   const tbody = document.getElementById('mgrOrdersTbody');
 
+  const queueMap = buildClassQueueMap(state.mgrOrders);
+  const singleClassView = state.mgrSelectedClassId !== 'all';
+
   const filtered = state.mgrOrders.filter(o => {
-    if (state.mgrSelectedClassId !== 'all' && o.classId !== state.mgrSelectedClassId) return false;
+    if (singleClassView && o.classId !== state.mgrSelectedClassId) return false;
     if (statusF === 'unquoted' && o.quotePrice !== null && o.quotePrice !== undefined) return false;
     else if (statusF === 'unpaid' && o.isPaid) return false;
     else if (statusF !== 'all' && statusF !== 'unquoted' && statusF !== 'unpaid' && o.status !== statusF) return false;
@@ -1130,6 +1204,8 @@ function renderManagerOrders() {
     return;
   }
 
+  const sorted = sortOrdersByQueueMode(filtered, sortMode, singleClassView);
+
   const classOptions = (selectedId) => state.classes.map(c =>
     `<option value="${esc(c.id)}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.name)}</option>`
   ).join('');
@@ -1142,10 +1218,11 @@ function renderManagerOrders() {
     return opts;
   };
 
-  tbody.innerHTML = filtered.map(o => {
+  tbody.innerHTML = sorted.map(o => {
     const checked = state.bulkIds.has(o.id) ? 'checked' : '';
     const isErr = o.status === 'error';
     const hasQuote = o.quotePrice !== null && o.quotePrice !== undefined && o.quotePrice !== '';
+    const qInfo = queueMap.get(o.id);
     return `
       <tr class="${isErr ? 'row-error' : (o.isPrinted ? 'row-done' : '')}">
         <td>
@@ -1163,6 +1240,7 @@ function renderManagerOrders() {
         </td>
         <td>
           <div>
+            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in theo lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span> ` : ''}
             <strong>${esc(o.fileName)}</strong>
             ${o.resubmitCount > 0 ? `<span class="badge badge-blue">🔄 Gửi lại lần ${o.resubmitCount}</span>` : ''}
           </div>
