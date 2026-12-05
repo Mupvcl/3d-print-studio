@@ -34,6 +34,9 @@ const state = {
 let qrPollTimer = null;
 let qrSuccessTimer = null;
 let qrActiveOrderId = null;
+let commPollTimer = null;
+let commSuccessTimer = null;
+let commActiveKey = null;
 let deepLinkTargetOrderId = null;
 
 function stopQrPaymentPolling() {
@@ -46,6 +49,18 @@ function stopQrPaymentPolling() {
     qrSuccessTimer = null;
   }
   qrActiveOrderId = null;
+}
+
+function stopCommPayoutPolling() {
+  if (commPollTimer) {
+    clearInterval(commPollTimer);
+    commPollTimer = null;
+  }
+  if (commSuccessTimer) {
+    clearTimeout(commSuccessTimer);
+    commSuccessTimer = null;
+  }
+  commActiveKey = null;
 }
 
 const BANK_NAMES = {
@@ -395,6 +410,7 @@ function openModal(id) {
 }
 function closeModal(id) {
   if (id === 'qrPayModal') stopQrPaymentPolling();
+  if (id === 'commPayoutModal') stopCommPayoutPolling();
   document.getElementById(id).classList.add('hidden');
 }
 
@@ -961,19 +977,44 @@ function openQrPayModal(orderId) {
         <span><code>${esc(addInfo)}</code> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(addInfo)}')">Copy</button></span>
       </div>
     </div>
-    <div id="qrWaitStatus" class="qr-wait-status" role="status" aria-live="polite">
-      <svg class="qr-wait-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <polyline points="12 7 12 12 15 14" />
-      </svg>
-      <span>Đang tự động kiểm tra chuyển khoản mỗi 3 giây...</span>
-    </div>
+    ${renderWaitStatusHtml('Đang tự động kiểm tra chuyển khoản mỗi 3 giây...')}
   `;
   openModal('qrPayModal');
   startQrPaymentPolling(o);
 }
 
 function startQrPaymentPolling(order) {
+
+function renderWaitStatusHtml(label) {
+  return `
+    <div class="qr-wait-status" role="status" aria-live="polite">
+      <svg class="qr-wait-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <polyline points="12 7 12 12 15 14" />
+      </svg>
+      <span>${esc(label)}</span>
+    </div>
+  `;
+}
+
+function renderSuccessStageHtml({ title, descHtml, metaLabelHtml, metaAmount, btnText, onClickExpr }) {
+  return `
+    <div class="pay-success-stage" role="status" aria-live="polite">
+      <div class="pay-check-circle" aria-hidden="true">
+        <svg class="pay-check-svg" viewBox="0 0 48 48">
+          <path class="pay-check-path" d="M11 25l9 9 17-19" />
+        </svg>
+      </div>
+      <div class="pay-success-title">${esc(title)}</div>
+      <p class="pay-success-desc">${descHtml}</p>
+      <div class="pay-success-meta">
+        <span>${metaLabelHtml}</span>
+        <strong>${formatMoney(metaAmount)}</strong>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="${esc(onClickExpr)}">${esc(btnText)}</button>
+    </div>
+  `;
+}
   qrActiveOrderId = order.id;
   let checking = false;
   qrPollTimer = setInterval(async () => {
@@ -1012,24 +1053,14 @@ function showQrPaymentSuccess(order) {
   const box = document.getElementById('qrPayContent');
   if (!box) return;
   const amount = Math.round(Number(order.quotePrice || 0));
-  box.innerHTML = `
-    <div class="pay-success-stage" role="status" aria-live="polite">
-      <div class="pay-check-circle" aria-hidden="true">
-        <svg class="pay-check-svg" viewBox="0 0 48 48">
-          <path class="pay-check-path" d="M11 25l9 9 17-19" />
-        </svg>
-      </div>
-      <div class="pay-success-title">Đã thanh toán thành công!</div>
-      <p class="pay-success-desc">
-        Hệ thống đã ghi nhận chuyển khoản cho đơn <strong>${esc(order.fileName)}</strong>. Đang quay lại danh sách đơn...
-      </p>
-      <div class="pay-success-meta">
-        <span>Mã đơn: <code>${esc(order.id)}</code></span>
-        <strong>${formatMoney(amount)}</strong>
-      </div>
-      <button type="button" class="btn btn-primary btn-sm" onclick="finishQrSuccessReturn()">Về danh sách đơn ngay</button>
-    </div>
-  `;
+  box.innerHTML = renderSuccessStageHtml({
+    title: 'Đã thanh toán thành công!',
+    descHtml: `Hệ thống đã ghi nhận chuyển khoản cho đơn <strong>${esc(order.fileName)}</strong>. Đang quay lại danh sách đơn...`,
+    metaLabelHtml: `Mã đơn: <code>${esc(order.id)}</code>`,
+    metaAmount: amount,
+    btnText: 'Về danh sách đơn ngay',
+    onClickExpr: 'finishQrSuccessReturn()'
+  });
   if (qrSuccessTimer) clearTimeout(qrSuccessTimer);
   qrSuccessTimer = setTimeout(() => {
     finishQrSuccessReturn();
@@ -2605,6 +2636,7 @@ async function handleSaveMgrBank(e) {
 }
 
 function openCommissionPayoutModal(mgrId, idsCsv, amount) {
+  stopCommPayoutPolling();
   const m = state.managers.find(x => x.id === mgrId);
   if (!m) return;
   const box = document.getElementById('commPayoutContent');
@@ -2631,7 +2663,7 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
     const ord = state.mgrOrders.find(x => x.id === oid);
     return ord && ord.paymentMethod === 'cash';
   }).length;
-  const addInfo = `HOA HONG ${rate} ${m.username}`.replace(/[^a-zA-Z0-9 _-]/g, '');
+  const addInfo = (orderIds.length === 1 ? `HH ${m.username} ${orderIds[0]}` : `HOA HONG ${rate} ${m.username}`).replace(/[^a-zA-Z0-9 _-]/g, '');
   const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(m.bankCode)}-${encodeURIComponent(m.bankAccountNo)}-compact2.png?amount=${rounded}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(m.bankAccountName || '')}`;
   const bankLabel = BANK_NAMES[m.bankCode] || m.bankCode;
 
@@ -2646,9 +2678,10 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
       <div class="qr-detail-row"><span>Số tiền (${rate}%):</span><strong style="color:var(--danger);font-size:15px;">${rounded.toLocaleString('vi-VN')} đ</strong></div>
       <div class="qr-detail-row"><span>Nội dung CK:</span><code>${esc(addInfo)}</code></div>
     </div>
+    ${renderWaitStatusHtml('Đang tự động kiểm tra chuyển khoản quyết toán mỗi 3 giây...')}
     ${ownerView ? `
       <button type="button" class="btn btn-success btn-lg" style="width:100%;" onclick="settleCommissionOrders('${esc(m.id)}', '${esc(idsCsv)}')">
-        ✓ Xác Nhận Đã Chuyển Khoản (Quyết Toán ${orderIds.length} Đơn)
+        ✓ Xác Nhận Thủ Công (Quyết Toán ${orderIds.length} Đơn)
       </button>
     ` : `
       <div class="info-callout" style="width:100%;text-align:left;">
@@ -2657,9 +2690,71 @@ function openCommissionPayoutModal(mgrId, idsCsv, amount) {
     `}
   `;
   openModal('commPayoutModal');
+  startCommPayoutPolling(m, orderIds, rounded);
+}
+
+function startCommPayoutPolling(mgr, orderIds, amount) {
+  const key = `${mgr.id}:${orderIds.join(',')}`;
+  commActiveKey = key;
+  let checking = false;
+  commPollTimer = setInterval(async () => {
+    const modalEl = document.getElementById('commPayoutModal');
+    if (commActiveKey !== key || !modalEl || modalEl.classList.contains('hidden')) {
+      stopCommPayoutPolling();
+      return;
+    }
+    if (checking || !state.token) return;
+    checking = true;
+    try {
+      const params = new URLSearchParams({ managerId: mgr.id });
+      if (orderIds.length > 0) params.set('orderIds', orderIds.join(','));
+      const res = await fetch('/api/admin/commission/status?' + params.toString(), {
+        cache: 'no-store',
+        headers: { Authorization: 'Bearer ' + state.token }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (commActiveKey !== key) return;
+      if (data && data.settled) {
+        showCommPayoutSuccess(mgr, orderIds, amount);
+      }
+    } catch (_) {
+      // Ignore transient network errors while polling
+    } finally {
+      checking = false;
+    }
+  }, 3000);
+}
+
+function showCommPayoutSuccess(mgr, orderIds, amount) {
+  if (commPollTimer) {
+    clearInterval(commPollTimer);
+    commPollTimer = null;
+  }
+  const box = document.getElementById('commPayoutContent');
+  if (!box) return;
+  box.innerHTML = renderSuccessStageHtml({
+    title: 'Đã quyết toán hoa hồng thành công!',
+    descHtml: `Hệ thống đã tự động xác nhận chuyển khoản hoa hồng cho <strong>${esc(mgr.name)}</strong> (${orderIds.length} đơn).`,
+    metaLabelHtml: `Người nhận: <code>${esc(mgr.username)}</code>`,
+    metaAmount: Math.round(Number(amount || 0)),
+    btnText: 'Về bảng Hoa hồng ngay',
+    onClickExpr: 'finishCommSuccessReturn()'
+  });
+  if (commSuccessTimer) clearTimeout(commSuccessTimer);
+  commSuccessTimer = setTimeout(() => {
+    finishCommSuccessReturn();
+  }, 2400);
+}
+
+async function finishCommSuccessReturn() {
+  closeModal('commPayoutModal');
+  showToast('Đã tự động tích quyết toán hoa hồng thành công!', 'success');
+  await loadManagerDashboard();
 }
 
 async function settleCommissionOrders(mgrId, idsCsv) {
+  stopCommPayoutPolling();
   const orderIds = idsCsv ? idsCsv.split(',').filter(Boolean) : [];
   try {
     await apiFetch('/api/admin/commission/settle', {
