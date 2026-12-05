@@ -1522,7 +1522,7 @@ function renderManagerOrders() {
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">⬇️ Tải File</button>
             <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">🔗 Drive</a>
-            <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy Họ tên - MSSV">🏷️ Copy Tên+MSSV</button>
+            <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy không dấu, không cách, kèm lớp">🏷️ Copy Tên+MSSV+Lớp</button>
           </div>
           ${isErr && o.errorReason ? `<div class="error-callout">⚠️ ${esc(o.errorReason)}</div>` : ''}
         </td>
@@ -1586,10 +1586,25 @@ function renderManagerOrders() {
   }).join('');
 }
 
+function toUnaccentedCompact(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/[<>:"/\\|?*\x00-\x1f\s]+/g, '')
+    .trim();
+}
+
 function copyOrderStudentTag(orderId) {
   const o = state.mgrOrders.find(x => x.id === orderId);
   if (!o) return;
-  copyText(`${o.studentName} - ${o.studentId}`);
+  const tag = [
+    toUnaccentedCompact(o.studentName),
+    toUnaccentedCompact(o.studentId),
+    toUnaccentedCompact(o.className)
+  ].filter(Boolean).join('_');
+  copyText(tag);
 }
 
 async function downloadRenamedOrder(orderId, btnEl) {
