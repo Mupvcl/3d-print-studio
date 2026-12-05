@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/style.css?v=20261205" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -680,7 +680,7 @@
                   <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
                     <li>Tải app <strong>MacroDroid</strong> trên CH Play → bấm <strong>Add Macro</strong>.</li>
                     <li>Mục <strong>Triggers</strong> (Kích hoạt): chọn <em>Device Events → Notification Received</em> → chọn app ngân hàng (VD: <strong>VCB Digibank</strong>) → bật lọc <em>Text Content Contains</em>: gõ <code>ORD</code> (tích <em>Ignore Case</em> để chỉ bắt giao dịch của web).</li>
-                    <li>Mục <strong>Actions</strong> (Hành động): chọn <em>Connectivity → HTTP Request</em> → Method: <strong>POST</strong> → dán <strong>Link Webhook</strong> ở trên vào ô URL.</li>
+                    <li>Mục <strong>Actions</strong> (Hành động): bấm kính lúp <strong>🔍</strong> gõ <code>HTTP</code> (hoặc vào <em>Tương tác Web → Yêu cầu HTTP</em>) → Method: <strong>POST</strong> → dán <strong>Link Webhook</strong> ở trên vào ô URL.</li>
                     <li>Chọn <strong>Content Type</strong>: <code>application/json</code> → ô Body điền: <code>{"text":"{not_title} {notification}"}</code> (chọn từ nút <code>...</code> Magic Text của MacroDroid) → bấm dấu <strong>✓</strong> lưu Macro.</li>
                   </ol>
                 </details>
@@ -1010,6 +1010,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js"></script>
+  <script defer src="/app.js?v=20261205"></script>
 </body>
 </html>
