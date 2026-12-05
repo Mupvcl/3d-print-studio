@@ -983,8 +983,6 @@ function openQrPayModal(orderId) {
   startQrPaymentPolling(o);
 }
 
-function startQrPaymentPolling(order) {
-
 function renderWaitStatusHtml(label) {
   return `
     <div class="qr-wait-status" role="status" aria-live="polite">
@@ -1015,6 +1013,8 @@ function renderSuccessStageHtml({ title, descHtml, metaLabelHtml, metaAmount, bt
     </div>
   `;
 }
+
+function startQrPaymentPolling(order) {
   qrActiveOrderId = order.id;
   let checking = false;
   qrPollTimer = setInterval(async () => {
