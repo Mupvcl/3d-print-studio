@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261205d" />
+  <link rel="stylesheet" href="/style.css?v=20261205e" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -37,8 +37,7 @@
           <span>Gửi File &amp; Tra Cứu</span>
         </button>
         <button class="nav-btn" id="navManagerBtn" onclick="switchMainView('manager')">
-          <span>Quản Lý Xưởng</span>
-          <span class="nav-badge hidden" id="navPendingBadge">0</span>
+          <span>Tài Khoản Quản Lý</span>
         </button>
       </nav>
     </div>
@@ -184,22 +183,18 @@
   <main id="managerView" class="container page-section hidden">
     <section id="managerLoginBox" class="login-wrapper">
       <div class="card login-card">
-        <h2>Đăng Nhập Khu Vực Xưởng</h2>
+        <h2>Đăng Nhập Tài Khoản Quản Lý</h2>
         <form id="loginForm" class="form-stack mt-12">
           <div class="form-group">
             <label for="loginUsername">Tên đăng nhập</label>
-            <input type="text" id="loginUsername" required placeholder="admin" />
+            <input type="text" id="loginUsername" required placeholder="Nhập tên đăng nhập" autocomplete="username" />
           </div>
           <div class="form-group">
             <label for="loginPassword">Mật khẩu</label>
-            <input type="password" id="loginPassword" required placeholder="••••••" />
+            <input type="password" id="loginPassword" required placeholder="••••••••" autocomplete="current-password" />
           </div>
           <button type="submit" class="btn btn-primary btn-lg">Đăng Nhập</button>
         </form>
-        <div class="login-hint">
-          <div>Tài khoản mặc định: <code>admin</code> / <code>admin123</code></div>
-          <button type="button" class="btn-link" onclick="fillDefaultAdmin()">Điền nhanh tài khoản mặc định</button>
-        </div>
       </div>
     </section>
 
@@ -1019,6 +1014,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261205d"></script>
+  <script defer src="/app.js?v=20261205e"></script>
 </body>
 </html>

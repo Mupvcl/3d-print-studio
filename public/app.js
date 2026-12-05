@@ -451,13 +451,6 @@ function renderPublicState(animateCards) {
   renderSavedStudentBanner();
   renderCustomerClassTabs();
   renderCustomerOrders(animateCards);
-
-  const pendingCount = typeof state.pendingCount === 'number'
-    ? state.pendingCount
-    : state.publicOrders.filter(o => !o.isPrinted && o.status !== 'delivered').length;
-  const badge = document.getElementById('navPendingBadge');
-  badge.textContent = pendingCount;
-  badge.classList.toggle('hidden', pendingCount === 0);
 }
 
 function hydratePublicCache() {
@@ -1046,11 +1039,6 @@ async function finishQrSuccessReturn() {
 // =========================================================
 // AUTH & INVITE FLOW
 // =========================================================
-function fillDefaultAdmin() {
-  document.getElementById('loginUsername').value = 'admin';
-  document.getElementById('loginPassword').value = 'admin123';
-}
-
 async function handleLoginSubmit(e) {
   e.preventDefault();
   const username = document.getElementById('loginUsername').value.trim();
