@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261205l" />
+  <link rel="stylesheet" href="/style.css?v=20261205m" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -391,8 +391,10 @@
             <div class="stat-value" id="finTotalExpense">0 đ</div>
           </div>
           <div class="stat-card">
-            <div class="stat-label">Còn Lại (Thu − Chi)</div>
+            <div class="stat-label">Quỹ Thực Tế (Còn Lại)</div>
             <div class="stat-value" id="finNetBalance">0 đ</div>
+            <div class="muted-text" id="finOpeningNote" style="font-size:11.5px;margin-top:2px;"></div>
+            <button type="button" id="btnEditOpeningBalance" class="btn btn-outline btn-xs hidden" style="margin-top:6px;" onclick="openOpeningBalanceModal()">✏️ Chỉnh số dư trước khi lập web</button>
           </div>
           <div class="stat-card stat-amber">
             <div class="stat-label">Hoa Hồng Đã Trừ</div>
@@ -1015,8 +1017,38 @@
     </div>
   </div>
 
+  <!-- OPENING BALANCE ADJUSTMENT MODAL (OWNER) -->
+  <div id="openingBalanceModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('openingBalanceModal')"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>✏️ Chỉnh Số Dư Trước Khi Lập Web</h3>
+        <button class="modal-close" onclick="closeModal('openingBalanceModal')">&times;</button>
+      </div>
+      <form id="openingBalanceForm" class="form-stack">
+        <div id="openingBalanceFormulaInfo" class="info-callout"></div>
+        <div class="form-group">
+          <label for="inpRealBankNow">Cách nhanh: Nhập tổng tiền hiện có trong ngân hàng / quỹ (VNĐ)</label>
+          <div class="copy-row">
+            <input type="number" id="inpRealBankNow" step="1000" class="mono-input" placeholder="VD: 500000" />
+            <button type="button" class="btn btn-outline btn-sm" onclick="calcOpeningFromRealBank()">Tự tính</button>
+          </div>
+          <span class="muted-text" style="font-size:12px;">Bấm "Tự tính" để web tự suy ra số dư có sẵn trước khi lập web cho khớp đúng số tiền hiện tại của bạn.</span>
+        </div>
+        <div class="form-group">
+          <label for="inpOpeningBalance">Hoặc nhập trực tiếp Số dư trước khi lập web (VNĐ) <span class="req">*</span></label>
+          <input type="number" id="inpOpeningBalance" required step="1000" class="mono-input" placeholder="0" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('openingBalanceModal')">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu Số Dư</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261205l"></script>
+  <script defer src="/app.js?v=20261205m"></script>
 </body>
 </html>

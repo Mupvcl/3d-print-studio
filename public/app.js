@@ -15,7 +15,8 @@ const state = {
     bankAccountName: '',
     pricePerGram: 1500,
     pricePerHour: 10000,
-    baseFee: 0
+    baseFee: 0,
+    openingBalance: 0
   },
   classes: [],
   publicOrders: [],
@@ -307,6 +308,7 @@ function bindEvents() {
   document.getElementById('settingsForm').addEventListener('submit', handleSaveSettings);
   document.getElementById('changePassForm').addEventListener('submit', handleChangePassword);
   document.getElementById('expenseForm')?.addEventListener('submit', handleAddExpense);
+  document.getElementById('openingBalanceForm')?.addEventListener('submit', handleSaveOpeningBalance);
 }
 
 // =========================================================
@@ -3062,12 +3064,8 @@ async function handleChangePassword(e) {
 // =========================================================
 // TỔNG THU & TỔNG CHI (FINANCE LEDGER)
 // =========================================================
-function renderFinancePanel() {
-  const incEl = document.getElementById('finTotalIncome');
-  if (!incEl) return;
-
-  const ownerView = isOwnerSession();
-  const paidOrders = state.mgrOrders.filter(o => o.isPaid && o.quotePrice && Number(o.quotePrice) > 0);
+function computeFinanceSnapshot() {
+  const paidOrders = (state.mgrOrders || []).filter(o => o.isPaid && o.quotePrice && Number(o.quotePrice) > 0);
   let grossTotal = 0;
   let transferNetIncome = 0;
   let cashNetIncome = 0;
@@ -3089,7 +3087,43 @@ function renderFinancePanel() {
 
   const totalIncome = transferNetIncome + cashNetIncome;
   const totalExpense = (state.expenses || []).reduce((acc, ex) => acc + Number(ex.amount || 0), 0);
-  const netBalance = totalIncome - totalExpense;
+  const openingBalance = Number(state.settings.openingBalance || 0);
+  const webNet = totalIncome - totalExpense;
+  const netBalance = openingBalance + webNet;
+
+  return {
+    enrichedPaid,
+    grossTotal,
+    transferNetIncome,
+    cashNetIncome,
+    totalIncome,
+    totalExpense,
+    totalCommission,
+    paidCommission,
+    openingBalance,
+    webNet,
+    netBalance
+  };
+}
+
+function renderFinancePanel() {
+  const incEl = document.getElementById('finTotalIncome');
+  if (!incEl) return;
+
+  const ownerView = isOwnerSession();
+  const {
+    enrichedPaid,
+    grossTotal,
+    transferNetIncome,
+    cashNetIncome,
+    totalIncome,
+    totalExpense,
+    totalCommission,
+    paidCommission,
+    openingBalance,
+    webNet,
+    netBalance
+  } = computeFinanceSnapshot();
 
   incEl.textContent = totalIncome.toLocaleString('vi-VN') + ' đ';
   const splitEl = document.getElementById('finIncomeSplit');
@@ -3100,6 +3134,14 @@ function renderFinancePanel() {
   const netEl = document.getElementById('finNetBalance');
   netEl.textContent = netBalance.toLocaleString('vi-VN') + ' đ';
   netEl.style.color = netBalance >= 0 ? 'var(--ok)' : 'var(--danger)';
+  const openingNoteEl = document.getElementById('finOpeningNote');
+  if (openingNoteEl) {
+    openingNoteEl.textContent = `Trước khi lập web: ${openingBalance >= 0 ? '+' : ''}${openingBalance.toLocaleString('vi-VN')} đ · Trên web: ${webNet >= 0 ? '+' : ''}${webNet.toLocaleString('vi-VN')} đ`;
+  }
+  const editOpeningBtn = document.getElementById('btnEditOpeningBalance');
+  if (editOpeningBtn) {
+    editOpeningBtn.classList.toggle('hidden', !ownerView);
+  }
   document.getElementById('finPaidCommission').textContent = totalCommission.toLocaleString('vi-VN') + ' đ';
   const commNoteEl = document.getElementById('finCommNote');
   if (commNoteEl) {
@@ -3176,6 +3218,47 @@ async function deleteExpense(id) {
   try {
     await apiFetch('/api/admin/expenses/' + encodeURIComponent(id), { method: 'DELETE' });
     showToast('Đã xóa khoản chi.', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function openOpeningBalanceModal() {
+  const { webNet, openingBalance } = computeFinanceSnapshot();
+  document.getElementById('inpOpeningBalance').value = openingBalance;
+  document.getElementById('inpRealBankNow').value = openingBalance + webNet;
+  document.getElementById('openingBalanceFormulaInfo').innerHTML =
+    `Số liệu phát sinh trên web (Thu sau HH − Chi): <strong>${webNet.toLocaleString('vi-VN')} đ</strong>.<br/>` +
+    `Quỹ thực tế hiển thị sẽ bằng: <strong>Trước khi lập web + (${webNet.toLocaleString('vi-VN')} đ)</strong>.`;
+  openModal('openingBalanceModal');
+}
+
+function calcOpeningFromRealBank() {
+  const realVal = Number(document.getElementById('inpRealBankNow').value);
+  if (Number.isNaN(realVal)) {
+    showToast('Vui lòng nhập số tiền thực tế hiện có!', 'error');
+    return;
+  }
+  const { webNet } = computeFinanceSnapshot();
+  document.getElementById('inpOpeningBalance').value = Math.round(realVal - webNet);
+}
+
+async function handleSaveOpeningBalance(e) {
+  e.preventDefault();
+  const val = Number(document.getElementById('inpOpeningBalance').value);
+  if (Number.isNaN(val)) {
+    showToast('Số dư không hợp lệ!', 'error');
+    return;
+  }
+  try {
+    await apiFetch('/api/admin/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ openingBalance: Math.round(val) })
+    });
+    closeModal('openingBalanceModal');
+    showToast('Đã cập nhật số dư trước khi lập web!', 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
