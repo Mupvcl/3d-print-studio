@@ -37,7 +37,7 @@ let qrActiveOrderId = null;
 let commPollTimer = null;
 let commSuccessTimer = null;
 let commActiveKey = null;
-let deepLinkTargetOrderId = null;
+let deepLinkTargetOrderIds = new Set();
 
 function stopQrPaymentPolling() {
   if (qrPollTimer) {
@@ -220,6 +220,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const inviteToken = params.get('invite');
   const deepMssv = (params.get('mssv') || '').trim();
   const deepOrderId = (params.get('order') || '').trim();
+  const deepOrdersCsv = (params.get('orders') || '').trim();
+  const deepOrderIds = deepOrdersCsv
+    ? deepOrdersCsv.split(',').map(s => s.trim()).filter(Boolean)
+    : (deepOrderId ? [deepOrderId] : []);
   const deepPay = params.get('pay') === '1';
   const deepResubmit = params.get('resubmit') === '1';
 
@@ -232,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       sameSaved ? state.savedStudent.email : ''
     );
   }
-  if (deepOrderId) deepLinkTargetOrderId = deepOrderId;
+  if (deepOrderIds.length > 0) deepLinkTargetOrderIds = new Set(deepOrderIds);
 
   applySavedStudentToForm();
   const hadCache = hydratePublicCache();
@@ -242,21 +246,39 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (inviteToken) startupTasks.push(checkInviteToken(inviteToken));
   await Promise.all(startupTasks);
 
-  if (deepOrderId || deepPay || deepResubmit) {
-    const targetOrder = state.publicOrders.find(o => o.id === deepOrderId)
+  if (deepOrderIds.length > 0 || deepPay || deepResubmit) {
+    const matchedTargets = deepOrderIds.length > 0
+      ? state.publicOrders.filter(o => deepLinkTargetOrderIds.has(o.id))
+      : [];
+    const primaryTarget = matchedTargets[0]
       || (deepPay ? state.publicOrders.find(o => Number(o.quotePrice || 0) > 0 && !o.isPaid) : null)
       || (deepResubmit ? state.publicOrders.find(o => o.status === 'error') : null);
-    if (targetOrder) {
-      const cardEl = document.querySelector(`.cust-order-card[data-order-id="${targetOrder.id}"]`);
+
+    if (primaryTarget) {
+      const cardEl = document.querySelector(`.cust-order-card[data-order-id="${primaryTarget.id}"]`);
       if (cardEl && typeof cardEl.scrollIntoView === 'function') {
         cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
-      if (deepPay && Number(targetOrder.quotePrice || 0) > 0) {
-        openQrPayModal(targetOrder.id);
-      } else if ((deepResubmit || targetOrder.status === 'error') && targetOrder.status === 'error') {
-        openResubmitModal(targetOrder.id);
-      }
     }
+
+    if (deepPay) {
+      const payPool = matchedTargets.length > 0
+        ? matchedTargets.filter(o => Number(o.quotePrice || 0) > 0)
+        : state.publicOrders.filter(o => Number(o.quotePrice || 0) > 0 && !o.isPaid);
+      const unpaidPool = payPool.filter(o => !o.isPaid);
+      if (unpaidPool.length >= 2) {
+        openBulkQrPayModal(unpaidPool.map(o => o.id));
+      } else if (unpaidPool.length === 1) {
+        openQrPayModal(unpaidPool[0].id);
+      } else if (payPool.length >= 2) {
+        openBulkQrPayModal(payPool.map(o => o.id));
+      } else if (payPool.length === 1) {
+        openQrPayModal(payPool[0].id);
+      }
+    } else if (primaryTarget && (deepResubmit || primaryTarget.status === 'error') && primaryTarget.status === 'error') {
+      openResubmitModal(primaryTarget.id);
+    }
+
     const sidForUrl = deepMssv || (state.savedStudent && state.savedStudent.studentId) || '';
     if (window.history && typeof window.history.replaceState === 'function') {
       const cleanUrl = sidForUrl ? `/?mssv=${encodeURIComponent(sidForUrl)}` : '/';
@@ -585,6 +607,18 @@ function renderSavedStudentBanner() {
   const displayName = (state.savedStudent.name || (firstOrder && firstOrder.studentName) || '').trim();
   document.getElementById('mySavedInfo').textContent =
     `${displayName ? displayName + ' ' : ''}(${state.savedStudent.studentId}) — ${myFiles.length} đơn của bạn`;
+
+  const bulkBtn = document.getElementById('btnCustomerBulkQr');
+  if (bulkBtn) {
+    const unpaidQuoted = myFiles.filter(o => Number(o.quotePrice || 0) > 0 && !o.isPaid);
+    if (unpaidQuoted.length >= 2) {
+      const total = unpaidQuoted.reduce((s, o) => s + Math.round(Number(o.quotePrice || 0)), 0);
+      bulkBtn.textContent = `💳 Trả gộp ${unpaidQuoted.length} đơn (${formatMoney(total)})`;
+      bulkBtn.classList.remove('hidden');
+    } else {
+      bulkBtn.classList.add('hidden');
+    }
+  }
   if (banner) banner.classList.remove('hidden');
 }
 
@@ -596,7 +630,7 @@ async function unlockCustomerByMssv() {
     if (input) input.focus();
     return;
   }
-  deepLinkTargetOrderId = null;
+  deepLinkTargetOrderIds = new Set();
   state.custSelectedClassId = 'all';
   const statusFilter = document.getElementById('custStatusFilter');
   if (statusFilter) statusFilter.value = 'all';
@@ -613,7 +647,7 @@ async function clearSavedStudent() {
   state.savedStudent = null;
   state.publicOrders = [];
   state.custSelectedClassId = 'all';
-  deepLinkTargetOrderId = null;
+  deepLinkTargetOrderIds = new Set();
   if (window.history && typeof window.history.replaceState === 'function' && window.location.search.includes('mssv=')) {
     window.history.replaceState({}, '', '/');
   }
@@ -829,7 +863,7 @@ function renderCustomerOrders(animate = true) {
     const priceStr = formatMoney(o.quotePrice);
     const hasPrice = o.quotePrice !== null && o.quotePrice !== undefined && Number(o.quotePrice) > 0;
     const qInfo = getOrderQueueInfo(o, fallbackQueueMap);
-    const isTargeted = deepLinkTargetOrderId && o.id === deepLinkTargetOrderId;
+    const isTargeted = deepLinkTargetOrderIds.has(o.id);
 
     return `
       <div class="cust-order-card is-mine ${o.isPrinted ? 'is-done' : ''} ${isErr ? 'is-error' : ''} ${isTargeted ? 'is-targeted' : ''}" data-order-id="${esc(o.id)}">
@@ -1012,6 +1046,139 @@ function renderSuccessStageHtml({ title, descHtml, metaLabelHtml, metaAmount, bt
       <button type="button" class="btn btn-primary btn-sm" onclick="${esc(onClickExpr)}">${esc(btnText)}</button>
     </div>
   `;
+}
+
+function openBulkQrPayModal(targetIds = null) {
+  stopQrPaymentPolling();
+  const mineUnpaid = state.publicOrders.filter(o =>
+    (o.isMine || (state.savedStudent && String(o.studentId || '').trim().toLowerCase() === state.savedStudent.studentId.trim().toLowerCase()))
+    && Number(o.quotePrice || 0) > 0
+    && !o.isPaid
+  );
+  const ordersToPay = Array.isArray(targetIds) && targetIds.length > 0
+    ? state.publicOrders.filter(o => targetIds.includes(o.id) && Number(o.quotePrice || 0) > 0)
+    : mineUnpaid;
+
+  if (ordersToPay.length === 0) {
+    showToast('Không có đơn nào chưa thanh toán để tạo QR gộp.', 'info');
+    return;
+  }
+  if (ordersToPay.length === 1) {
+    openQrPayModal(ordersToPay[0].id);
+    return;
+  }
+
+  const allAlreadyPaid = ordersToPay.every(o => o.isPaid);
+  const amount = ordersToPay.reduce((s, o) => s + Math.round(Number(o.quotePrice || 0)), 0);
+  const studentId = (ordersToPay[0].studentId || (state.savedStudent && state.savedStudent.studentId) || '').trim();
+  if (allAlreadyPaid) {
+    openModal('qrPayModal');
+    showBulkQrPaymentSuccess(ordersToPay, amount);
+    return;
+  }
+
+  const box = document.getElementById('qrPayContent');
+  const bankCode = (state.settings.bankCode || '').trim();
+  const accNo = (state.settings.bankAccountNo || '').trim();
+  const accName = (state.settings.bankAccountName || '').trim();
+
+  if (!bankCode || !accNo) {
+    box.innerHTML = `
+      <div class="info-callout" style="text-align:left;">
+        <strong>Chủ xưởng chưa cài đặt tài khoản ngân hàng QR.</strong><br/>
+        Tổng ${ordersToPay.length} đơn của bạn: <strong>${formatMoney(amount)}</strong>.<br/>
+        Vui lòng liên hệ quản lý xưởng để nhận thông tin chuyển khoản nhé!
+      </div>
+    `;
+    openModal('qrPayModal');
+    return;
+  }
+
+  const addInfo = `IN3D GOP ${studentId}`.replace(/[^a-zA-Z0-9 _-]/g, '');
+  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankCode)}-${encodeURIComponent(accNo)}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(accName)}`;
+  const bankLabel = BANK_NAMES[bankCode] || bankCode;
+  const itemsListHtml = ordersToPay
+    .map(o => `<div class="qr-detail-row"><span>📄 ${esc(o.fileName)}</span><strong>${formatMoney(o.quotePrice)}</strong></div>`)
+    .join('');
+
+  box.innerHTML = `
+    <img class="qr-img" src="${qrUrl}" alt="Mã QR Thanh Toán Gộp VietQR" />
+    <div class="muted-text">Quét <strong>1 lần duy nhất</strong> để thanh toán gộp ${ordersToPay.length} đơn (${esc(studentId)})</div>
+    <div class="qr-details">
+      ${itemsListHtml}
+      <hr style="border:0;border-top:1px solid var(--border);margin:4px 0;" />
+      <div class="qr-detail-row"><span>Ngân hàng:</span><strong>${esc(bankLabel)}</strong></div>
+      <div class="qr-detail-row">
+        <span>Số tài khoản:</span>
+        <span><strong>${esc(accNo)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(accNo)}')">Copy</button></span>
+      </div>
+      ${accName ? `<div class="qr-detail-row"><span>Chủ tài khoản:</span><strong>${esc(accName)}</strong></div>` : ''}
+      <div class="qr-detail-row">
+        <span>Tổng cộng (${ordersToPay.length} đơn):</span>
+        <span><strong style="color:#dc2626;font-size:15px;">${formatMoney(amount)}</strong> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${amount}')">Copy</button></span>
+      </div>
+      <div class="qr-detail-row">
+        <span>Nội dung CK:</span>
+        <span><code>${esc(addInfo)}</code> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(addInfo)}')">Copy</button></span>
+      </div>
+    </div>
+    ${renderWaitStatusHtml('Đang tự động kiểm tra thanh toán gộp mỗi 3 giây...')}
+  `;
+  openModal('qrPayModal');
+  startBatchQrPaymentPolling(ordersToPay, amount);
+}
+
+function startBatchQrPaymentPolling(ordersToPay, totalAmount) {
+  const ids = ordersToPay.map(o => o.id);
+  const key = 'BATCH:' + ids.join(',');
+  qrActiveOrderId = key;
+  let checking = false;
+  qrPollTimer = setInterval(async () => {
+    const modalEl = document.getElementById('qrPayModal');
+    if (qrActiveOrderId !== key || !modalEl || modalEl.classList.contains('hidden')) {
+      stopQrPaymentPolling();
+      return;
+    }
+    if (checking) return;
+    checking = true;
+    try {
+      const res = await fetch('/api/public/orders/batch-payment-status?ids=' + encodeURIComponent(ids.join(',')), {
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (qrActiveOrderId !== key) return;
+      if (data && data.allPaid) {
+        ordersToPay.forEach(o => { o.isPaid = true; });
+        showBulkQrPaymentSuccess(ordersToPay, totalAmount);
+      }
+    } catch (_) {
+      // Ignore transient network errors while polling
+    } finally {
+      checking = false;
+    }
+  }, 3000);
+}
+
+function showBulkQrPaymentSuccess(ordersToPay, totalAmount) {
+  if (qrPollTimer) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
+  }
+  const box = document.getElementById('qrPayContent');
+  if (!box) return;
+  box.innerHTML = renderSuccessStageHtml({
+    title: `Đã thanh toán gộp ${ordersToPay.length} đơn thành công!`,
+    descHtml: `Hệ thống đã ghi nhận chuyển khoản cho toàn bộ <strong>${ordersToPay.length} bản in</strong>. Đang quay lại danh sách đơn...`,
+    metaLabelHtml: `Số đơn: <strong>${ordersToPay.length} đơn</strong>`,
+    metaAmount: Math.round(Number(totalAmount || 0)),
+    btnText: 'Về danh sách đơn ngay',
+    onClickExpr: 'finishQrSuccessReturn()'
+  });
+  if (qrSuccessTimer) clearTimeout(qrSuccessTimer);
+  qrSuccessTimer = setTimeout(() => {
+    finishQrSuccessReturn();
+  }, 2400);
 }
 
 function startQrPaymentPolling(order) {
@@ -1750,6 +1917,82 @@ function buildDoneMailContent(order) {
   return buildComposeLinks(order && order.customerEmail, subject, lines.join('\n'));
 }
 
+function buildBulkOrderDeepLink(studentId, orderIds, action = '') {
+  const url = new URL(window.location.origin + '/');
+  if (studentId) url.searchParams.set('mssv', studentId);
+  const cleanIds = (orderIds || []).filter(Boolean);
+  if (cleanIds.length === 1) url.searchParams.set('order', cleanIds[0]);
+  else if (cleanIds.length >= 2) url.searchParams.set('orders', cleanIds.join(','));
+  if (action === true || action === 'pay') url.searchParams.set('pay', '1');
+  else if (action === 'resubmit') url.searchParams.set('resubmit', '1');
+  return url.toString();
+}
+
+function buildBulkDoneMailContent(orders) {
+  const studio = state.settings.companyName || 'Xưởng in 3D FPOLY';
+  const first = orders[0];
+  const subject = `[${studio}] ${orders.length} bản in của bạn đã in xong - Lớp ${first.className}`;
+  const unpaidOrders = orders.filter(o => Number(o.quotePrice || 0) > 0 && !o.isPaid);
+  const targetForLink = unpaidOrders.length > 0 ? unpaidOrders : orders;
+  const orderLink = buildBulkOrderDeepLink(first.studentId, targetForLink.map(o => o.id), unpaidOrders.length > 0 ? 'pay' : '');
+  const totalUnpaid = unpaidOrders.reduce((s, o) => s + Math.round(Number(o.quotePrice || 0)), 0);
+
+  const lines = [
+    `Chào ${first.studentName} (${first.studentId}),`,
+    ``,
+    `${orders.length} bản in 3D (Lớp ${first.className}) của bạn đã được ${studio} in xong:`,
+    ...orders.map((o, idx) => {
+      const p = Math.round(Number(o.quotePrice || 0));
+      const pText = p > 0 ? ` — ${p.toLocaleString('vi-VN')} đ${o.isPaid ? ' (Đã TT)' : ''}` : '';
+      return `  ${idx + 1}. "${o.fileName}" (SL: ${o.quantity || 1})${pText}`;
+    })
+  ];
+  if (totalUnpaid > 0) {
+    lines.push(
+      ``,
+      `- Tổng cần thanh toán (${unpaidOrders.length} đơn chưa TT): ${totalUnpaid.toLocaleString('vi-VN')} đ`,
+      `- Bấm vào link sau để mở thẳng mã QR thanh toán gộp 1 lần:`,
+      `  ${orderLink}`,
+      `  (Hoặc thanh toán tiền mặt khi đến xưởng nhận sản phẩm.)`
+    );
+  } else {
+    lines.push(``, `- Xem lại các đơn hàng của bạn tại: ${orderLink}`);
+  }
+  lines.push(``, `Bạn vui lòng liên hệ xưởng để nhận sản phẩm nhé.`, ``, `Trân trọng,`, studio);
+  return buildComposeLinks(first.customerEmail, subject, lines.join('\n'));
+}
+
+function openBulkDoneMailModal(customIds = null) {
+  const ids = Array.isArray(customIds) && customIds.length > 0 ? customIds : Array.from(state.bulkIds);
+  if (ids.length === 0) {
+    showToast('Vui lòng tích chọn ít nhất 1 đơn của khách!', 'error');
+    return;
+  }
+  const orders = state.mgrOrders.filter(o => ids.includes(o.id));
+  if (orders.length === 0) return;
+  if (orders.length === 1) {
+    openDoneMailModal(orders[0].id);
+    return;
+  }
+
+  const distinctSids = new Set(orders.map(o => String(o.studentId || '').trim().toLowerCase()));
+  if (distinctSids.size > 1) {
+    showToast('Vui lòng chỉ chọn các đơn của cùng 1 sinh viên (cùng MSSV) để gửi mail gộp!', 'error');
+    return;
+  }
+
+  const info = buildBulkDoneMailContent(orders);
+  activeDoneMailRecipient = info.to;
+  const first = orders[0];
+  document.getElementById('doneMailSummary').innerHTML = info.to
+    ? `<strong>✉️ Mail gộp ${orders.length} đơn tới:</strong> <code>${esc(info.to)}</code> • ${esc(first.studentName)} (${esc(first.studentId)})`
+    : `<strong>⚠️ Đơn chưa có Email khách</strong> (${esc(first.studentName)} - ${orders.length} đơn). Bấm "Mở Gmail Gửi Ngay" rồi tự điền địa chỉ nhận.`;
+  document.getElementById('doneMailSubject').value = info.subject;
+  document.getElementById('doneMailBody').value = info.body;
+  syncDoneMailLinks();
+  openModal('doneMailModal');
+}
+
 function openDoneMailModal(orderId) {
   const o = state.mgrOrders.find(x => x.id === orderId);
   if (!o) return;
@@ -1928,11 +2171,12 @@ function updateBulkBar() {
 
 async function runBulkAction(action) {
   if (state.bulkIds.size === 0) return;
+  const selectedIds = Array.from(state.bulkIds);
   try {
     const data = await apiFetch('/api/admin/orders/bulk', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ids: Array.from(state.bulkIds) })
+      body: JSON.stringify({ action, ids: selectedIds })
     });
     clearBulkSelection();
     if (data.skippedUnquoted > 0) {
@@ -1941,6 +2185,13 @@ async function runBulkAction(action) {
       showToast('Đã cập nhật hàng loạt thành công!', 'success');
     }
     await loadManagerDashboard();
+    if (action === 'mark_done' && data.updated > 0) {
+      const printedSame = state.mgrOrders.filter(o => selectedIds.includes(o.id) && o.isPrinted);
+      const uniqueSids = new Set(printedSame.map(o => String(o.studentId || '').trim().toLowerCase()));
+      if (printedSame.length >= 1 && uniqueSids.size === 1) {
+        openBulkDoneMailModal(printedSame.map(o => o.id));
+      }
+    }
   } catch (err) {
     showToast(err.message, 'error');
   }

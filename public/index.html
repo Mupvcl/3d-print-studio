@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261205j" />
+  <link rel="stylesheet" href="/style.css?v=20261205k" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -152,6 +152,7 @@
               <strong id="mySavedInfo"></strong>
             </div>
             <div class="banner-actions">
+              <button type="button" id="btnCustomerBulkQr" class="btn btn-primary btn-sm hidden" onclick="openBulkQrPayModal()">💳 Trả gộp</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="clearSavedStudent()">Đổi MSSV khác</button>
             </div>
           </div>
@@ -280,6 +281,7 @@
             <div id="bulkBar" class="bulk-bar hidden">
               <span>Đã chọn <strong id="bulkCount">0</strong> đơn:</span>
               <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_done')">✓ Tích Đã In Xong</button>
+              <button class="btn btn-primary btn-xs" onclick="openBulkDoneMailModal()">✉️ Mail Xong Gộp</button>
               <button class="btn btn-info btn-xs" onclick="runBulkAction('mark_printing')">Đánh dấu Đang In</button>
               <button class="btn btn-primary btn-xs" onclick="runBulkAction('mark_paid')">💳 Đã TT (CK)</button>
               <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_paid_cash')">💵 Đã TT Tiền Mặt</button>
@@ -1014,6 +1016,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261205j"></script>
+  <script defer src="/app.js?v=20261205k"></script>
 </body>
 </html>
