@@ -90,6 +90,15 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS workshop_expenses (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  amount NUMERIC NOT NULL DEFAULT 0,
+  note TEXT DEFAULT '',
+  created_by TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
 -- Bổ sung cột nếu bảng đã tồn tại từ bản trước
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS bank_code TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS bank_account_no TEXT NOT NULL DEFAULT '';
@@ -142,3 +151,4 @@ ALTER TABLE public.print_orders DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.managers DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invites DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sessions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.workshop_expenses DISABLE ROW LEVEL SECURITY;
