@@ -1180,3 +1180,102 @@ input:focus, select:focus, textarea:focus {
   gap: 6px;
   flex-wrap: wrap;
 }
+
+/* ==========================================================================
+   QR PAYMENT POLLING & SUCCESS CHECKMARK
+   ========================================================================== */
+.qr-wait-status {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+.qr-wait-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+.pay-success-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 8px 6px;
+  text-align: center;
+}
+.pay-check-circle {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--ok);
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  animation: payPopIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.pay-check-svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+}
+.pay-check-path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: payDrawCheck 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
+}
+.pay-success-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ok);
+}
+.pay-success-desc {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+  max-width: 340px;
+}
+.pay-success-meta {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--ok-soft);
+  border: 1px solid var(--ok);
+  font-size: 13px;
+  color: var(--ink);
+}
+@keyframes payPopIn {
+  0% { opacity: 0; transform: scale(0.65); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes payDrawCheck {
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pay-check-circle,
+  .pay-check-path {
+    animation: none !important;
+  }
+  .pay-check-path {
+    stroke-dashoffset: 0;
+  }
+}

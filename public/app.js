@@ -31,6 +31,22 @@ const state = {
   savedStudent: loadSavedStudent()
 };
 
+let qrPollTimer = null;
+let qrSuccessTimer = null;
+let qrActiveOrderId = null;
+
+function stopQrPaymentPolling() {
+  if (qrPollTimer) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
+  }
+  if (qrSuccessTimer) {
+    clearTimeout(qrSuccessTimer);
+    qrSuccessTimer = null;
+  }
+  qrActiveOrderId = null;
+}
+
 const BANK_NAMES = {
   MB: 'MB Bank (Quân Đội)',
   VCB: 'Vietcombank',
@@ -338,7 +354,10 @@ function openModal(id) {
     }
   }
 }
-function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+function closeModal(id) {
+  if (id === 'qrPayModal') stopQrPaymentPolling();
+  document.getElementById(id).classList.add('hidden');
+}
 
 function copyInputValue(inputId) {
   const el = document.getElementById(inputId);
@@ -742,9 +761,15 @@ async function handleResubmitSubmit(e) {
 }
 
 function openQrPayModal(orderId) {
+  stopQrPaymentPolling();
   const o = state.publicOrders.find(x => x.id === orderId);
   if (!o) return;
   const box = document.getElementById('qrPayContent');
+  if (o.isPaid) {
+    openModal('qrPayModal');
+    showQrPaymentSuccess(o);
+    return;
+  }
   const bankCode = (state.settings.bankCode || '').trim();
   const accNo = (state.settings.bankAccountNo || '').trim();
   const accName = (state.settings.bankAccountName || '').trim();
@@ -788,8 +813,84 @@ function openQrPayModal(orderId) {
         <span><code>${esc(addInfo)}</code> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(addInfo)}')">Copy</button></span>
       </div>
     </div>
+    <div id="qrWaitStatus" class="qr-wait-status" role="status" aria-live="polite">
+      <svg class="qr-wait-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <polyline points="12 7 12 12 15 14" />
+      </svg>
+      <span>Đang tự động kiểm tra chuyển khoản mỗi 3 giây...</span>
+    </div>
   `;
   openModal('qrPayModal');
+  startQrPaymentPolling(o);
+}
+
+function startQrPaymentPolling(order) {
+  qrActiveOrderId = order.id;
+  let checking = false;
+  qrPollTimer = setInterval(async () => {
+    const modalEl = document.getElementById('qrPayModal');
+    if (qrActiveOrderId !== order.id || !modalEl || modalEl.classList.contains('hidden')) {
+      stopQrPaymentPolling();
+      return;
+    }
+    if (checking) return;
+    checking = true;
+    try {
+      const res = await fetch(`/api/public/orders/${encodeURIComponent(order.id)}/payment-status`, {
+        cache: 'no-store'
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (qrActiveOrderId !== order.id) return;
+      if (data && data.isPaid) {
+        order.isPaid = true;
+        order.paymentMethod = data.paymentMethod || 'bank_transfer';
+        showQrPaymentSuccess(order);
+      }
+    } catch (_) {
+      // Ignore transient network errors while polling
+    } finally {
+      checking = false;
+    }
+  }, 3000);
+}
+
+function showQrPaymentSuccess(order) {
+  if (qrPollTimer) {
+    clearInterval(qrPollTimer);
+    qrPollTimer = null;
+  }
+  const box = document.getElementById('qrPayContent');
+  if (!box) return;
+  const amount = Math.round(Number(order.quotePrice || 0));
+  box.innerHTML = `
+    <div class="pay-success-stage" role="status" aria-live="polite">
+      <div class="pay-check-circle" aria-hidden="true">
+        <svg class="pay-check-svg" viewBox="0 0 48 48">
+          <path class="pay-check-path" d="M11 25l9 9 17-19" />
+        </svg>
+      </div>
+      <div class="pay-success-title">Đã thanh toán thành công!</div>
+      <p class="pay-success-desc">
+        Hệ thống đã ghi nhận chuyển khoản cho đơn <strong>${esc(order.fileName)}</strong>. Đang quay lại danh sách đơn...
+      </p>
+      <div class="pay-success-meta">
+        <span>Mã đơn: <code>${esc(order.id)}</code></span>
+        <strong>${formatMoney(amount)}</strong>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="finishQrSuccessReturn()">Về danh sách đơn ngay</button>
+    </div>
+  `;
+  if (qrSuccessTimer) clearTimeout(qrSuccessTimer);
+  qrSuccessTimer = setTimeout(() => {
+    finishQrSuccessReturn();
+  }, 2400);
+}
+
+async function finishQrSuccessReturn() {
+  closeModal('qrPayModal');
+  await refreshPublicData(true);
 }
 
 // =========================================================
