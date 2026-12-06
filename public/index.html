@@ -707,6 +707,25 @@
                 </details>
               </div>
               <hr class="divider" />
+
+              <h4>Email Tự Động Khi Đã In Xong (Gmail)</h4>
+              <div class="form-stack mt-12">
+                <div id="mailConfigStatusBox" class="info-callout"></div>
+                <div class="copy-row">
+                  <input type="email" id="testMailRecipient" placeholder="Nhập email nhận thử (mặc định gửi về Gmail xưởng)" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btnTestAutoEmail" onclick="testAutoEmail()">Gửi Thử Mail</button>
+                </div>
+                <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
+                  <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hướng dẫn lấy Gmail App Password &amp; gắn lên Vercel</summary>
+                  <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
+                    <li>Mở <strong>myaccount.google.com/security</strong> → bật <strong>Xác minh 2 bước</strong> (2-Step Verification).</li>
+                    <li>Vào mục <strong>Mật khẩu ứng dụng (App passwords)</strong> → đặt tên <code>XuongIn3D</code> → copy mã 16 ký tự.</li>
+                    <li>Vào <strong>Vercel Project &rarr; Settings &rarr; Environment Variables</strong> → thêm 2 biến: <code>GMAIL_USER</code> (Gmail xưởng) và <code>GMAIL_APP_PASSWORD</code> (16 ký tự).</li>
+                    <li>Bấm <strong>Redeploy</strong> trên Vercel → quay lại đây bấm <strong>Gửi Thử Mail</strong> để kiểm tra.</li>
+                  </ol>
+                </details>
+              </div>
+              <hr class="divider" />
             </div>
             <h4>Đổi Mật Khẩu Của Bạn</h4>
             <form id="changePassForm" class="form-stack mt-12">
@@ -1064,6 +1083,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261206b"></script>
+  <script defer src="/app.js?v=20261206e"></script>
 </body>
 </html>

@@ -1482,6 +1482,7 @@ async function loadManagerDashboard(animate = false) {
     state.invites = data.invites || [];
     state.expenses = data.expenses || [];
     state.cloudMode = Boolean(data.cloudMode);
+    state.mailStatus = data.mailStatus || { configured: false, provider: 'none', senderDisplay: '' };
 
     showManagerDashboardUI();
     renderManagerStats();
@@ -1784,6 +1785,32 @@ function focusOrderPriceInput(orderId) {
   }
 }
 
+function showAutoDoneMailToast(baseText, mailResult) {
+  if (!mailResult) {
+    showToast(baseText, 'success');
+    return;
+  }
+  if (mailResult.sent > 0) {
+    const extra = mailResult.failed > 0 ? ` (${mailResult.failed} mail lỗi)` : '';
+    const countLabel = mailResult.sent > 1 ? `${mailResult.sent} email` : 'email';
+    showToast(`${baseText} Đã tự động gửi ${countLabel} cho khách!${extra}`, mailResult.failed > 0 ? 'info' : 'success');
+    return;
+  }
+  if (mailResult.notConfigured) {
+    showToast(`${baseText} (Chưa cài Gmail tự động trên Vercel, có thể dùng nút Mail xong.)`, 'info');
+    return;
+  }
+  if (mailResult.failed > 0) {
+    showToast(`${baseText} Nhưng gửi mail tự động lỗi — hãy dùng nút "Mail xong" để gửi tay.`, 'error');
+    return;
+  }
+  if (mailResult.skippedNoEmail > 0) {
+    showToast(`${baseText} (Đơn chưa có email khách.)`, 'info');
+    return;
+  }
+  showToast(baseText, 'success');
+}
+
 async function togglePrinted(orderId, newVal) {
   const order = state.mgrOrders.find(x => x.id === orderId);
   if (newVal && !hasOrderQuote(order)) {
@@ -1792,14 +1819,17 @@ async function togglePrinted(orderId, newVal) {
     return;
   }
   try {
-    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+    const res = await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ isPrinted: newVal })
     });
-    showToast(newVal ? 'Đã tích hoàn thành in!' : 'Đã bỏ tích hoàn thành.', 'success');
+    if (newVal) {
+      showAutoDoneMailToast('Đã tích hoàn thành in!', res.mailResult);
+    } else {
+      showToast('Đã bỏ tích hoàn thành.', 'success');
+    }
     await loadManagerDashboard();
-    if (newVal) openDoneMailModal(orderId);
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -1841,14 +1871,17 @@ async function changeOrderStatus(orderId, newStatus) {
     return;
   }
   try {
-    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+    const res = await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newStatus !== 'error' ? { status: newStatus, errorReason: '' } : { status: newStatus })
     });
-    showToast('Đã cập nhật trạng thái!', 'success');
+    if (newStatus === 'done') {
+      showAutoDoneMailToast('Đã cập nhật Đã in xong!', res.mailResult);
+    } else {
+      showToast('Đã cập nhật trạng thái!', 'success');
+    }
     await loadManagerDashboard();
-    if (newStatus === 'done') openDoneMailModal(orderId);
   } catch (err) {
     showToast(err.message, 'error');
     renderManagerOrders();
@@ -2312,19 +2345,17 @@ async function runBulkAction(action) {
       body: JSON.stringify({ action, ids: selectedIds })
     });
     clearBulkSelection();
-    if (data.skippedUnquoted > 0) {
+    if (action === 'mark_done') {
+      const baseMsg = data.skippedUnquoted > 0
+        ? `Đã hoàn thành ${data.updated} đơn (bỏ qua ${data.skippedUnquoted} đơn chưa báo giá).`
+        : `Đã đánh dấu hoàn thành ${data.updated} đơn!`;
+      showAutoDoneMailToast(baseMsg, data.mailResult);
+    } else if (data.skippedUnquoted > 0) {
       showToast(`Đã cập nhật ${data.updated} đơn (bỏ qua ${data.skippedUnquoted} đơn chưa báo giá).`, 'info');
     } else {
       showToast('Đã cập nhật hàng loạt thành công!', 'success');
     }
     await loadManagerDashboard();
-    if (action === 'mark_done' && data.updated > 0) {
-      const printedSame = state.mgrOrders.filter(o => selectedIds.includes(o.id) && o.isPrinted);
-      const uniqueSids = new Set(printedSame.map(o => String(o.studentId || '').trim().toLowerCase()));
-      if (printedSame.length >= 1 && uniqueSids.size === 1) {
-        openBulkDoneMailModal(printedSame.map(o => o.id));
-      }
-    }
   } catch (err) {
     showToast(err.message, 'error');
   }
@@ -2564,6 +2595,44 @@ function populateSettingsForm() {
   document.getElementById('setAnnouncement').value = state.settings.announcement || '';
   document.getElementById('setMaterials').value = state.settings.defaultMaterials || '';
   renderWebhookSettingsUI();
+  renderAutoMailSettingsUI();
+}
+
+function renderAutoMailSettingsUI() {
+  const box = document.getElementById('mailConfigStatusBox');
+  if (!box) return;
+  const ms = state.mailStatus || {};
+  if (ms.configured) {
+    const label = ms.provider === 'gmail' ? 'Gmail App Password' : 'Resend';
+    box.innerHTML = `<strong>Trạng thái:</strong> Đã bật gửi tự động (${esc(label)}: <code>${esc(ms.senderDisplay || ms.senderEmail)}</code>).`;
+  } else {
+    box.innerHTML = `<strong>Trạng thái:</strong> Chưa cấu hình <code>GMAIL_USER</code> &amp; <code>GMAIL_APP_PASSWORD</code> trên Vercel. Khi tích Đã in xong vẫn có thể dùng nút "Mail xong".`;
+  }
+}
+
+async function testAutoEmail() {
+  const btn = document.getElementById('btnTestAutoEmail');
+  const to = (document.getElementById('testMailRecipient')?.value || '').trim();
+  const orig = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Đang gửi...';
+  }
+  try {
+    const res = await apiFetch('/api/admin/settings/test-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(to ? { to } : {})
+    });
+    showToast(res.message || 'Đã gửi email thử thành công!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
 }
 
 function getFullWebhookUrl() {
