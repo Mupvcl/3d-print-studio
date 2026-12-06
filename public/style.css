@@ -88,6 +88,7 @@ html {
   scroll-behavior: smooth;
   font-size: 15px;
   scrollbar-color: var(--border-strong) var(--paper);
+  overflow-x: clip;
 }
 
 body {
@@ -96,6 +97,7 @@ body {
   color: var(--ink);
   line-height: 1.55;
   min-height: 100vh;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -388,6 +390,7 @@ code {
   border: 1.5px solid var(--line);
   border-radius: var(--radius);
   padding: 20px;
+  min-width: 0;
 }
 .card-header {
   display: flex;
@@ -414,7 +417,7 @@ code {
 
 .customer-grid {
   display: grid;
-  grid-template-columns: 430px 1fr;
+  grid-template-columns: 420px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -852,11 +855,12 @@ input:focus, select:focus, textarea:focus {
 
 .mgr-workspace {
   display: grid;
-  grid-template-columns: 270px 1fr;
-  gap: 20px;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
-@media (max-width: 1020px) { .mgr-workspace { grid-template-columns: 1fr; } }
+.orders-panel { padding: 16px; }
+@media (max-width: 1020px) { .mgr-workspace { grid-template-columns: minmax(0, 1fr); } }
 
 .sidebar-header {
   display: flex;
@@ -933,7 +937,11 @@ input:focus, select:focus, textarea:focus {
   font-size: 13px;
 }
 
-.table-responsive { overflow-x: auto; }
+.table-responsive {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
 .orders-table {
   width: 100%;
   border-collapse: collapse;
@@ -941,7 +949,7 @@ input:focus, select:focus, textarea:focus {
 }
 .orders-table th {
   text-align: left;
-  padding: 10px 8px;
+  padding: 10px 6px;
   background: var(--surface-subtle);
   border-top: 1px solid var(--line);
   border-bottom: 1.5px solid var(--line);
@@ -952,15 +960,16 @@ input:focus, select:focus, textarea:focus {
   letter-spacing: 0.05em;
 }
 .orders-table td {
-  padding: 12px 8px;
+  padding: 11px 6px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+  overflow-wrap: anywhere;
 }
 .orders-table tr.row-done { background: var(--ok-soft); }
 .orders-table tr.row-error { background: var(--danger-soft); }
-.orders-table td.col-file-drive { min-width: 245px; }
-.orders-table td.col-specs { min-width: 105px; white-space: nowrap; }
-.orders-table td.col-actions { width: 88px; min-width: 88px; }
+.orders-table td.col-file-drive { min-width: 205px; }
+.orders-table td.col-specs { min-width: 88px; white-space: nowrap; overflow-wrap: normal; }
+.orders-table td.col-actions { width: 76px; min-width: 76px; overflow-wrap: normal; }
 .orders-table td.col-actions .btn { width: 100%; white-space: nowrap; }
 
 .order-note-box {
@@ -1007,7 +1016,7 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 .inline-price-input {
-  width: 105px !important;
+  width: 84px !important;
   padding: 6px 8px !important;
   font-size: 13px !important;
   font-family: var(--font-mono) !important;
@@ -1058,17 +1067,18 @@ input:focus, select:focus, textarea:focus {
   padding: 5px 8px !important;
   font-size: 12px !important;
   width: auto !important;
-  min-width: 128px;
+  min-width: 112px;
+  max-width: 155px;
   white-space: nowrap;
 }
 
 /* TEAM & SETTINGS */
 .team-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
 }
-@media (max-width: 900px) { .team-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .team-grid { grid-template-columns: minmax(0, 1fr); } }
 
 .copy-row { display: flex; gap: 8px; }
 .invite-result {
