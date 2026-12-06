@@ -794,3 +794,65 @@ async function finishQrSuccessReturn() {
   await refreshPublicData(true);
 }
 
+const TOY_SAMPLES = [
+  {
+    src: '/images/toy-1.jpg',
+    title: 'Mô hình Chibi Bình An',
+    material: 'Resin',
+    desc: 'In Resin độ phân giải cao, hoàn thiện bề mặt nhám mịn và sơn màu chuẩn mô hình sưu tầm (Collectible Figurine).'
+  },
+  {
+    src: '/images/toy-2.jpg',
+    title: 'Mô hình Chibi Hoa Huệ',
+    material: 'Resin',
+    desc: 'Tượng mô hình ngồi phong cách blind-box, sắc nét từng lọn tóc và cánh hoa nhỏ.'
+  },
+  {
+    src: '/images/toy-3.jpg',
+    title: 'Mô hình Lão Sư Quy Đảo',
+    material: 'Resin',
+    desc: 'Nhiều chi tiết mảnh như gọng kính, quạt xếp, vòng tay và mai rùa tách khối rõ ràng.'
+  },
+  {
+    src: '/images/toy-4.jpg',
+    title: 'Mô hình Khủng Long Tạp Dề',
+    material: 'PLA',
+    desc: 'Phù hợp in cả Resin lẫn nhựa PLA màu pastel, hoàn thiện mịn như đồ chơi trưng bày bàn làm việc.'
+  }
+];
+
+function openToyPreviewModal(index) {
+  const item = TOY_SAMPLES[index];
+  if (!item) return;
+  const img = document.getElementById('toyPreviewImg');
+  const titleEl = document.getElementById('toyPreviewTitle');
+  const descEl = document.getElementById('toyPreviewDesc');
+  const btn = document.getElementById('btnUseToyMaterial');
+  if (titleEl) titleEl.textContent = item.title;
+  if (img) {
+    img.src = item.src;
+    img.alt = item.title;
+  }
+  if (descEl) descEl.textContent = item.desc;
+  if (btn) {
+    btn.textContent = `Đặt in bằng chất liệu ${item.material}`;
+    btn.onclick = () => applyToySampleToOrder(item.material);
+  }
+  openModal('toyPreviewModal');
+}
+
+function applyToySampleToOrder(material) {
+  closeModal('toyPreviewModal');
+  const matSelect = document.getElementById('inpMaterial');
+  if (matSelect) {
+    const hasOpt = Array.from(matSelect.options).some((o) => o.value === material);
+    if (hasOpt) matSelect.value = material;
+  }
+  const nameInp = document.getElementById('inpStudentName');
+  if (nameInp && typeof nameInp.scrollIntoView === 'function') {
+    nameInp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => nameInp.focus(), 200);
+  }
+  showToast(`Đã chọn chất liệu ${material} — dán link Drive mô hình của bạn để đặt in!`, 'success');
+}
+
