@@ -1483,6 +1483,7 @@ async function loadManagerDashboard(animate = false) {
     state.expenses = data.expenses || [];
     state.cloudMode = Boolean(data.cloudMode);
     state.mailStatus = data.mailStatus || { configured: false, provider: 'none', senderDisplay: '' };
+    state.backupMeta = data.backupMeta || { lastBackupAt: '', targetEmail: '', summary: '' };
 
     showManagerDashboardUI();
     renderManagerStats();
@@ -2596,6 +2597,107 @@ function populateSettingsForm() {
   document.getElementById('setMaterials').value = state.settings.defaultMaterials || '';
   renderWebhookSettingsUI();
   renderAutoMailSettingsUI();
+  renderBackupSettingsUI();
+}
+
+function renderBackupSettingsUI() {
+  const box = document.getElementById('backupStatusBox');
+  if (!box) return;
+  const meta = state.backupMeta || {};
+  const lastLine = meta.lastBackupAt
+    ? `Lần gần nhất: <strong>${esc(formatTime(meta.lastBackupAt))}</strong>${meta.summary ? ` (${esc(meta.summary)})` : ''}${meta.targetEmail ? ` → <code>${esc(meta.targetEmail)}</code>` : ''}.`
+    : 'Chưa có lần sao lưu tự động nào được ghi nhận.';
+  box.innerHTML = `${lastLine}<br/><span class="muted-text">Lịch tự động: mỗi ngày lúc 08:00 sáng gửi file <code>.json</code> về Gmail xưởng &amp; giữ Supabase hoạt động liên tục.</span>`;
+}
+
+async function downloadBackupJson() {
+  try {
+    const res = await fetch('/api/admin/backup/export', {
+      cache: 'no-store',
+      headers: { 'Authorization': 'Bearer ' + state.token }
+    });
+    if (!res.ok) {
+      let msg = 'Không tải được file sao lưu.';
+      try { const j = await res.json(); if (j && j.error) msg = j.error; } catch {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const today = new Date().toISOString().slice(0, 10);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `print3d-backup-${today}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast('Đã tải file sao lưu JSON!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function sendBackupNow() {
+  const btn = document.getElementById('btnSendBackupNow');
+  const orig = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Đang sao lưu...';
+  }
+  try {
+    const res = await apiFetch('/api/admin/backup/send-now', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+    if (res.backupMeta) state.backupMeta = res.backupMeta;
+    renderBackupSettingsUI();
+    showToast(res.message || 'Đã gửi bản sao lưu về Gmail!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+}
+
+async function restoreBackupFromFile() {
+  const inp = document.getElementById('restoreBackupFileInput');
+  const file = inp && inp.files ? inp.files[0] : null;
+  if (!file) {
+    showToast('Vui lòng chọn file backup (.json) trước!', 'error');
+    return;
+  }
+  if (!confirm(`Khôi phục dữ liệu còn thiếu từ "${file.name}"? Các đơn hàng hiện có sẽ được giữ nguyên.`)) {
+    return;
+  }
+  const btn = document.getElementById('btnRestoreBackup');
+  const orig = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Đang khôi phục...';
+  }
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const res = await apiFetch('/api/admin/backup/restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ backup: parsed })
+    });
+    inp.value = '';
+    showToast(res.message || 'Khôi phục thành công!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message || 'File backup không hợp lệ!', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
 }
 
 function renderAutoMailSettingsUI() {

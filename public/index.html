@@ -726,6 +726,24 @@
                 </details>
               </div>
               <hr class="divider" />
+
+              <h4>Sao Lưu Tự Động &amp; Khôi Phục (Auto Backup)</h4>
+              <div class="form-stack mt-12">
+                <div id="backupStatusBox" class="info-callout"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnSendBackupNow" onclick="sendBackupNow()">Gửi Backup Về Gmail Ngay</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="downloadBackupJson()">Tải File Backup (.json)</button>
+                </div>
+                <div class="form-group">
+                  <label for="restoreBackupFileInput">Khôi phục từ file backup (.json)</label>
+                  <div class="copy-row">
+                    <input type="file" id="restoreBackupFileInput" accept=".json,application/json" />
+                    <button type="button" class="btn btn-outline btn-sm" id="btnRestoreBackup" onclick="restoreBackupFromFile()">Khôi Phục</button>
+                  </div>
+                  <span class="muted-text" style="font-size:12px;">Chỉ bổ sung các lớp, đơn hàng, khoản chi bị thiếu (không xóa hay ghi đè dữ liệu hiện tại).</span>
+                </div>
+              </div>
+              <hr class="divider" />
             </div>
             <h4>Đổi Mật Khẩu Của Bạn</h4>
             <form id="changePassForm" class="form-stack mt-12">
@@ -1083,6 +1101,6 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261206e"></script>
+  <script defer src="/app.js?v=20261206f"></script>
 </body>
 </html>
