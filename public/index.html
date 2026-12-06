@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <script>try{if(localStorage.getItem('p3d_theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#12100E');}}catch(e){}</script>
-  <link rel="stylesheet" href="/style.css?v=20261206g" />
+  <link rel="stylesheet" href="/style.css?v=20261206h" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -288,6 +288,8 @@
                   <option value="fifo_class">Ưu tiên in theo lớp (#1 → cuối)</option>
                   <option value="newest">Mới gửi lên đầu</option>
                 </select>
+                <button type="button" id="btnToggleArchivedOrders" class="btn btn-outline btn-xs hidden" onclick="toggleArchivedOrders()">Hiện thêm đơn cũ (&gt;90 ngày)</button>
+                <button type="button" id="btnExportOrdersCsv" class="btn btn-outline btn-sm hidden" onclick="exportCsv('orders')">Xuất Excel Đơn</button>
                 <button class="btn btn-outline btn-sm" onclick="loadManagerDashboard()">Làm mới</button>
               </div>
             </div>
@@ -461,8 +463,12 @@
           </div>
 
           <div class="card">
-            <div class="card-header">
+            <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <h3>Khoản Thu Tự Động</h3>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <select id="finExportMonth" class="status-mini-select hidden" title="Chọn tháng xuất Excel Thu Chi"></select>
+                <button type="button" id="btnExportFinanceCsv" class="btn btn-outline btn-xs hidden" onclick="exportCsv('finance', 'finExportMonth')">Xuất Excel Thu Chi</button>
+              </div>
             </div>
             <div class="table-responsive">
               <table class="orders-table orders-cards-mobile">
@@ -476,6 +482,53 @@
                 <tbody id="incomeOrdersTbody"></tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <!-- KHO CUỘN NHỰA (FILAMENT INVENTORY) -->
+        <div class="card" style="margin-top:16px;">
+          <div class="card-header">
+            <h3>Kho Cuộn Nhựa (Tự Động Trừ Gram Khi Hoàn Thành Đơn)</h3>
+          </div>
+          <div id="spoolLowAlert" class="error-callout hidden" style="margin-bottom:12px;"></div>
+          <div id="spoolFormWrap" class="hidden">
+            <form id="spoolForm" class="form-stack">
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="spoolMaterial">Chất liệu <span class="req">*</span></label>
+                  <input type="text" id="spoolMaterial" value="PLA" required placeholder="VD: PLA, PETG..." />
+                </div>
+                <div class="form-group">
+                  <label for="spoolColor">Màu sắc</label>
+                  <input type="text" id="spoolColor" placeholder="VD: Đen, Trắng, Cam..." />
+                </div>
+                <div class="form-group">
+                  <label for="spoolBrand">Hãng / Ghi chú</label>
+                  <input type="text" id="spoolBrand" placeholder="VD: eSUN, Bambu..." />
+                </div>
+              </div>
+              <div class="form-row-2" style="align-items:end;">
+                <div class="form-group">
+                  <label for="spoolGrams">Khối lượng ban đầu (gram) <span class="req">*</span></label>
+                  <input type="number" id="spoolGrams" value="1000" min="50" step="50" required class="mono-input" />
+                </div>
+                <button type="submit" class="btn btn-primary">+ Thêm Cuộn Nhựa</button>
+              </div>
+            </form>
+            <hr class="divider" />
+          </div>
+          <div class="table-responsive">
+            <table class="orders-table orders-cards-mobile">
+              <thead>
+                <tr>
+                  <th>Chất liệu &amp; Màu</th>
+                  <th>Còn lại</th>
+                  <th>Trạng thái</th>
+                  <th id="finSpoolActCol" style="width:185px;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="spoolsTbody"></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -704,6 +757,10 @@
                       <label for="setMaterials">Chất liệu (cách nhau dấu phẩy)</label>
                       <input type="text" id="setMaterials" />
                     </div>
+                    <label class="checkbox-inline">
+                      <input type="checkbox" id="setStrictClassList" />
+                      <span>Chỉ cho phép khách chọn đúng danh sách lớp đã tạo sẵn (chống tạo lớp spam)</span>
+                    </label>
                     <button type="submit" class="btn btn-outline">Lưu Thông Tin Xưởng</button>
                   </form>
                 </div>
@@ -786,6 +843,31 @@
                       <button type="button" class="btn btn-outline btn-sm" id="btnRestoreBackup" onclick="restoreBackupFromFile()">Khôi Phục</button>
                     </div>
                     <span class="muted-text" style="font-size:12px;">Chỉ bổ sung các lớp, đơn hàng, khoản chi bị thiếu (không xóa hay ghi đè dữ liệu hiện tại).</span>
+                  </div>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary class="settings-section-head">
+                  <div>
+                    <div class="settings-section-title">Nhật Ký Hệ Thống (Webhook &amp; Audit Logs)</div>
+                    <div class="settings-section-sub">Theo dõi lịch sử Webhook ngân hàng và thao tác quan trọng của quản lý</div>
+                  </div>
+                  <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="settings-section-body form-stack">
+                  <div style="display:flex;justify-content:flex-end;">
+                    <button type="button" class="btn btn-outline btn-xs" onclick="refreshSystemLogs()">Làm mới Log</button>
+                  </div>
+                  <div class="logs-grid">
+                    <div>
+                      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Webhook Ngân Hàng Gần Đây</div>
+                      <div id="webhookLogsList" class="logs-list"></div>
+                    </div>
+                    <div>
+                      <div style="font-weight:600;font-size:13px;margin-bottom:6px;">Lịch Sử Thao Tác Quản Lý</div>
+                      <div id="auditLogsList" class="logs-list"></div>
+                    </div>
                   </div>
                 </div>
               </details>
@@ -1157,6 +1239,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/app.js?v=20261206f"></script>
+  <script defer src="/js/core.js?v=20261206h"></script>
+  <script defer src="/js/customer.js?v=20261206h"></script>
+  <script defer src="/js/manager-orders.js?v=20261206h"></script>
+  <script defer src="/js/manager-finance.js?v=20261206h"></script>
+  <script defer src="/js/manager-settings.js?v=20261206h"></script>
+  <script defer src="/js/main.js?v=20261206h"></script>
 </body>
 </html>
