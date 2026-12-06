@@ -1869,3 +1869,119 @@ input:focus, select:focus, textarea:focus {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.toy-showcase-wrap {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.toy-showcase-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.toy-showcase-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.toy-showcase-head p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+}
+
+.toy-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.toy-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.toy-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.toy-card-media {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  background: #f8f6f2;
+  overflow: hidden;
+}
+
+.toy-card-media img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: center;
+}
+
+.toy-card-body {
+  padding: 8px 9px;
+}
+
+.toy-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toy-card-meta {
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.toy-preview-modal-box {
+  max-width: 440px;
+}
+
+.toy-preview-stage {
+  width: 100%;
+  max-height: 460px;
+  background: #f8f6f2;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toy-preview-stage img {
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .toy-showcase-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

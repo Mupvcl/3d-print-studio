@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <script>try{if(localStorage.getItem('p3d_theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#12100E');}}catch(e){}</script>
-  <link rel="stylesheet" href="/style.css?v=20261206h" />
+  <link rel="stylesheet" href="/style.css?v=20261206j" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -186,6 +186,55 @@
 
           <div class="class-tabs hidden" id="custClassTabs"></div>
           <div id="custOrdersList" class="cust-orders-list"></div>
+        </div>
+
+        <!-- PRODUCT FIGURINE SHOWCASE -->
+        <div class="toy-showcase-wrap" aria-label="Mẫu mô hình đồ chơi in 3D thực tế">
+          <div class="toy-showcase-head">
+            <div>
+              <h3>Mẫu Mô Hình Đồ Chơi Thực Tế</h3>
+              <p class="muted-text">Thành phẩm in 3D hoàn thiện bề mặt mịn sắc nét như mô hình sưu tầm</p>
+            </div>
+            <span class="badge badge-blue">Resin / PLA</span>
+          </div>
+          <div class="toy-showcase-grid">
+            <button type="button" class="toy-card" onclick="openToyPreviewModal(0)">
+              <div class="toy-card-media">
+                <img src="/images/toy-1.jpg" alt="Mô hình đồ chơi Chibi áo trắng in 3D" loading="lazy" />
+              </div>
+              <div class="toy-card-body">
+                <div class="toy-card-title">Chibi Bình An</div>
+                <div class="toy-card-meta">Resin sơn mịn</div>
+              </div>
+            </button>
+            <button type="button" class="toy-card" onclick="openToyPreviewModal(1)">
+              <div class="toy-card-media">
+                <img src="/images/toy-2.jpg" alt="Mô hình đồ chơi Chibi cầm hoa huệ in 3D" loading="lazy" />
+              </div>
+              <div class="toy-card-body">
+                <div class="toy-card-title">Chibi Hoa Huệ</div>
+                <div class="toy-card-meta">Resin sơn mịn</div>
+              </div>
+            </button>
+            <button type="button" class="toy-card" onclick="openToyPreviewModal(2)">
+              <div class="toy-card-media">
+                <img src="/images/toy-3.jpg" alt="Mô hình đồ chơi Lão Sư Quy Đảo in 3D" loading="lazy" />
+              </div>
+              <div class="toy-card-body">
+                <div class="toy-card-title">Lão Sư Quy Đảo</div>
+                <div class="toy-card-meta">Resin chi tiết cao</div>
+              </div>
+            </button>
+            <button type="button" class="toy-card" onclick="openToyPreviewModal(3)">
+              <div class="toy-card-media">
+                <img src="/images/toy-4.jpg" alt="Mô hình đồ chơi Khủng Long Tạp Dề in 3D" loading="lazy" />
+              </div>
+              <div class="toy-card-body">
+                <div class="toy-card-title">Khủng Long Tạp Dề</div>
+                <div class="toy-card-meta">PLA / Resin</div>
+              </div>
+            </button>
+          </div>
         </div>
       </section>
     </div>
@@ -1237,13 +1286,32 @@
     </div>
   </div>
 
+  <!-- TOY FIGURINE PREVIEW MODAL -->
+  <div id="toyPreviewModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('toyPreviewModal')"></div>
+    <div class="modal-box toy-preview-modal-box">
+      <div class="modal-header">
+        <h3 id="toyPreviewTitle">Chi Tiết Mô Hình</h3>
+        <button class="modal-close" onclick="closeModal('toyPreviewModal')">&times;</button>
+      </div>
+      <div class="toy-preview-stage">
+        <img id="toyPreviewImg" src="/images/toy-1.jpg" alt="Xem trước mô hình in 3D" />
+      </div>
+      <p id="toyPreviewDesc" class="muted-text" style="margin-top:10px;line-height:1.5;"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="closeModal('toyPreviewModal')">Đóng</button>
+        <button type="button" id="btnUseToyMaterial" class="btn btn-primary">Đặt in chất liệu này</button>
+      </div>
+    </div>
+  </div>
+
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261206h"></script>
-  <script defer src="/js/customer.js?v=20261206h"></script>
-  <script defer src="/js/manager-orders.js?v=20261206h"></script>
-  <script defer src="/js/manager-finance.js?v=20261206h"></script>
-  <script defer src="/js/manager-settings.js?v=20261206h"></script>
-  <script defer src="/js/main.js?v=20261206h"></script>
+  <script defer src="/js/core.js?v=20261206j"></script>
+  <script defer src="/js/customer.js?v=20261206j"></script>
+  <script defer src="/js/manager-orders.js?v=20261206j"></script>
+  <script defer src="/js/manager-finance.js?v=20261206j"></script>
+  <script defer src="/js/manager-settings.js?v=20261206j"></script>
+  <script defer src="/js/main.js?v=20261206j"></script>
 </body>
 </html>
