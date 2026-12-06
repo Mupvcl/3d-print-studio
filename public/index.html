@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <script>try{if(localStorage.getItem('p3d_theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#12100E');}}catch(e){}</script>
-  <link rel="stylesheet" href="/style.css?v=20261206c" />
+  <link rel="stylesheet" href="/style.css?v=20261206d" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -306,7 +306,7 @@
             </div>
 
             <div class="table-responsive">
-              <table class="orders-table">
+              <table class="orders-table orders-cards-mobile">
                 <thead>
                   <tr>
                     <th style="width:34px;"><input type="checkbox" id="chkSelectAll" onchange="toggleSelectAll(this.checked)" /></th>
@@ -327,7 +327,7 @@
 
       <!-- SUBTAB 1B: HOA HỒNG & ĐỐI SOÁT -->
       <div id="mgrPanelCommission" class="hidden">
-        <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="stats-grid stats-grid-4">
           <div class="stat-card">
             <div class="stat-label">Doanh thu hợp lệ</div>
             <div class="stat-value" id="commTotalRev">0 đ</div>
@@ -395,7 +395,7 @@
 
       <!-- SUBTAB 1C: TỔNG THU & TỔNG CHI -->
       <div id="mgrPanelFinance" class="hidden">
-        <div class="stats-grid" style="grid-template-columns: repeat(4, 1fr);">
+        <div class="stats-grid stats-grid-4">
           <div class="stat-card stat-green">
             <div class="stat-label">Thu Về Xưởng</div>
             <div class="stat-value" id="finTotalIncome">0 đ</div>
@@ -447,7 +447,7 @@
               Chỉ Chủ xưởng được thêm hoặc xóa khoản chi; tất cả quản lý đều xem được bảng tổng hợp này.
             </div>
             <div class="table-responsive">
-              <table class="orders-table">
+              <table class="orders-table orders-cards-mobile">
                 <thead>
                   <tr>
                     <th>Khoản chi &amp; Ngày</th>
@@ -465,7 +465,7 @@
               <h3>Khoản Thu Tự Động</h3>
             </div>
             <div class="table-responsive">
-              <table class="orders-table">
+              <table class="orders-table orders-cards-mobile">
                 <thead>
                   <tr>
                     <th>Đơn &amp; Khách</th>
