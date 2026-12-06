@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <script>try{if(localStorage.getItem('p3d_theme')==='dark'){document.documentElement.setAttribute('data-theme','dark');var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#12100E');}}catch(e){}</script>
-  <link rel="stylesheet" href="/style.css?v=20261206d" />
+  <link rel="stylesheet" href="/style.css?v=20261206g" />
 </head>
 <body>
   <!-- TOP NAVIGATION -->
@@ -549,216 +549,272 @@
 
       <!-- SUBTAB 3: CÀI ĐẶT & QR -->
       <div id="mgrPanelSettings" class="hidden">
-        <div class="team-grid">
-          <div class="card">
-            <div id="ownerBankPricingSection">
-              <h3>Ngân Hàng Nhận Tiền (VietQR)</h3>
-              <form id="bankPricingForm" class="form-stack mt-12">
-                <div class="form-group">
-                  <label for="setBankCode">Ngân hàng</label>
-                  <select id="setBankCode">
-                    <option value="">-- Chọn ngân hàng --</option>
-                    <option value="MB">MB Bank (Quân Đội)</option>
-                    <option value="VCB">Vietcombank</option>
-                    <option value="TCB">Techcombank</option>
-                    <option value="ICB">VietinBank</option>
-                    <option value="BIDV">BIDV</option>
-                    <option value="ACB">ACB</option>
-                    <option value="TPB">TPBank</option>
-                    <option value="VPB">VPBank</option>
-                    <option value="STB">Sacombank</option>
-                    <option value="VBA">Agribank</option>
-                    <option value="VIB">VIB</option>
-                    <option value="MSB">MSB</option>
-                    <option value="OCB">OCB</option>
-                    <option value="SHB">SHB</option>
-                    <option value="CAKE">Cake by VPBank</option>
-                    <option value="TIMO">Timo</option>
-                  </select>
-                </div>
-                <div class="form-row-2">
-                  <div class="form-group">
-                    <label for="setBankAccountNo">Số tài khoản</label>
-                    <input type="text" id="setBankAccountNo" placeholder="VD: 0912345678" class="mono-input" />
-                  </div>
-                  <div class="form-group">
-                    <label for="setBankAccountName">Chủ tài khoản</label>
-                    <input type="text" id="setBankAccountName" placeholder="VD: NGUYEN VAN AN" />
-                  </div>
-                </div>
-
-                <hr class="divider" />
-                <h3>Đơn Giá Tự Động</h3>
-                <div class="form-row-3">
-                  <div class="form-group">
-                    <label for="setPricePerGram">Giá / gram (đ)</label>
-                    <input type="number" id="setPricePerGram" min="0" step="100" class="mono-input" />
-                  </div>
-                  <div class="form-group">
-                    <label for="setPricePerHour">Giá / giờ (đ)</label>
-                    <input type="number" id="setPricePerHour" min="0" step="1000" class="mono-input" />
-                  </div>
-                  <div class="form-group">
-                    <label for="setBaseFee">Phí cố định (đ)</label>
-                    <input type="number" id="setBaseFee" min="0" step="1000" class="mono-input" />
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label for="setCommissionRate">Hoa hồng mặc định (%)</label>
-                  <input type="number" id="setCommissionRate" min="0" max="100" step="1" class="mono-input" placeholder="30" />
-                </div>
-
-                <button type="submit" class="btn btn-primary">Lưu QR &amp; Bảng Giá</button>
-              </form>
-              <hr class="divider" />
+        <div class="settings-layout">
+          <div class="card settings-quick-bar">
+            <div class="settings-quick-row">
+              <div class="settings-quick-label">
+                <strong>Link gửi khách hàng</strong>
+                <span class="muted-text">Gửi link này để sinh viên nộp file &amp; tra cứu đơn</span>
+              </div>
+              <div class="copy-row settings-quick-copy">
+                <input type="text" id="shareOriginUrl" readonly class="mono-input" />
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyInputValue('shareOriginUrl')">Copy</button>
+              </div>
             </div>
-
-            <h3>STK Cá Nhân Nhận Hoa Hồng</h3>
-            <form id="myBankForm" class="form-stack mt-12">
-              <div class="form-group">
-                <label for="myBankCode">Ngân hàng <span class="req">*</span></label>
-                <select id="myBankCode" required onchange="validateMyBankForm()">
-                  <option value="">-- Chọn ngân hàng --</option>
-                  <option value="MB">MB Bank (Quân Đội)</option>
-                  <option value="VCB">Vietcombank</option>
-                  <option value="TCB">Techcombank</option>
-                  <option value="ICB">VietinBank</option>
-                  <option value="BIDV">BIDV</option>
-                  <option value="ACB">ACB</option>
-                  <option value="TPB">TPBank</option>
-                  <option value="VPB">VPBank</option>
-                  <option value="STB">Sacombank</option>
-                  <option value="VBA">Agribank</option>
-                  <option value="VIB">VIB</option>
-                  <option value="MSB">MSB</option>
-                  <option value="OCB">OCB</option>
-                  <option value="SHB">SHB</option>
-                  <option value="CAKE">Cake by VPBank</option>
-                  <option value="TIMO">Timo</option>
-                </select>
-              </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="myBankAccountNo">Số tài khoản <span class="req">*</span></label>
-                  <input type="text" id="myBankAccountNo" required placeholder="VD: 0987654321" class="mono-input" oninput="validateMyBankForm()" />
-                </div>
-                <div class="form-group">
-                  <label for="myBankAccountName">Chủ TK</label>
-                  <input type="text" id="myBankAccountName" placeholder="VD: TRAN HOANG NAM" />
-                </div>
-              </div>
-              <div id="myBankHint" class="muted-text">Chọn ngân hàng và nhập STK (6–20 ký tự) để lưu.</div>
-              <button type="submit" id="btnSaveMyBank" class="btn btn-primary" disabled>Lưu STK Cá Nhân</button>
-            </form>
+            <div class="info-callout hidden" id="storageStatusBox" style="margin-top:10px;"></div>
           </div>
 
-          <div class="card">
-            <h3>Thông Tin Xưởng &amp; Mật Khẩu</h3>
-            <div class="form-stack mt-12">
-              <div class="form-group">
-                <label>Link gửi khách</label>
-                <div class="copy-row">
-                  <input type="text" id="shareOriginUrl" readonly class="mono-input" />
-                  <button type="button" class="btn btn-primary btn-sm" onclick="copyInputValue('shareOriginUrl')">Copy</button>
+          <div class="settings-stack">
+            <details class="settings-section" id="ownerBankPricingSection">
+              <summary class="settings-section-head">
+                <div>
+                  <div class="settings-section-title">Ngân Hàng VietQR &amp; Bảng Giá</div>
+                  <div class="settings-section-sub">Tài khoản nhận tiền của xưởng, đơn giá gram/giờ, phí cố định và % hoa hồng</div>
                 </div>
+                <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </summary>
+              <div class="settings-section-body">
+                <form id="bankPricingForm" class="form-stack">
+                  <div class="form-group">
+                    <label for="setBankCode">Ngân hàng nhận tiền xưởng</label>
+                    <select id="setBankCode">
+                      <option value="">-- Chọn ngân hàng --</option>
+                      <option value="MB">MB Bank (Quân Đội)</option>
+                      <option value="VCB">Vietcombank</option>
+                      <option value="TCB">Techcombank</option>
+                      <option value="ICB">VietinBank</option>
+                      <option value="BIDV">BIDV</option>
+                      <option value="ACB">ACB</option>
+                      <option value="TPB">TPBank</option>
+                      <option value="VPB">VPBank</option>
+                      <option value="STB">Sacombank</option>
+                      <option value="VBA">Agribank</option>
+                      <option value="VIB">VIB</option>
+                      <option value="MSB">MSB</option>
+                      <option value="OCB">OCB</option>
+                      <option value="SHB">SHB</option>
+                      <option value="CAKE">Cake by VPBank</option>
+                      <option value="TIMO">Timo</option>
+                    </select>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="setBankAccountNo">Số tài khoản</label>
+                      <input type="text" id="setBankAccountNo" placeholder="VD: 0912345678" class="mono-input" />
+                    </div>
+                    <div class="form-group">
+                      <label for="setBankAccountName">Chủ tài khoản</label>
+                      <input type="text" id="setBankAccountName" placeholder="VD: NGUYEN VAN AN" />
+                    </div>
+                  </div>
+
+                  <hr class="divider" />
+                  <div class="form-row-3">
+                    <div class="form-group">
+                      <label for="setPricePerGram">Giá / gram (đ)</label>
+                      <input type="number" id="setPricePerGram" min="0" step="100" class="mono-input" />
+                    </div>
+                    <div class="form-group">
+                      <label for="setPricePerHour">Giá / giờ (đ)</label>
+                      <input type="number" id="setPricePerHour" min="0" step="1000" class="mono-input" />
+                    </div>
+                    <div class="form-group">
+                      <label for="setBaseFee">Phí cố định (đ)</label>
+                      <input type="number" id="setBaseFee" min="0" step="1000" class="mono-input" />
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="setCommissionRate">Hoa hồng mặc định (%)</label>
+                    <input type="number" id="setCommissionRate" min="0" max="100" step="1" class="mono-input" placeholder="30" />
+                  </div>
+
+                  <button type="submit" class="btn btn-primary">Lưu QR &amp; Bảng Giá</button>
+                </form>
               </div>
-              <div class="info-callout hidden" id="storageStatusBox"></div>
-            </div>
+            </details>
 
-            <div id="ownerCompanySection">
-              <form id="settingsForm" class="form-stack mt-12">
-                <div class="form-group">
-                  <label for="setCompanyName">Tên xưởng</label>
-                  <input type="text" id="setCompanyName" required />
+            <details class="settings-section">
+              <summary class="settings-section-head">
+                <div>
+                  <div class="settings-section-title">STK Cá Nhân Nhận Hoa Hồng</div>
+                  <div class="settings-section-sub">Tài khoản riêng của bạn để Chủ xưởng quét QR trả hoa hồng</div>
                 </div>
-                <div class="form-group">
-                  <label for="setAnnouncement">Thông báo khách hàng</label>
-                  <textarea id="setAnnouncement" rows="2"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="setMaterials">Chất liệu (cách nhau dấu phẩy)</label>
-                  <input type="text" id="setMaterials" />
-                </div>
-                <button type="submit" class="btn btn-outline">Lưu Thông Tin Công Ty</button>
-              </form>
-              <hr class="divider" />
+                <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </summary>
+              <div class="settings-section-body">
+                <form id="myBankForm" class="form-stack">
+                  <div class="form-group">
+                    <label for="myBankCode">Ngân hàng <span class="req">*</span></label>
+                    <select id="myBankCode" required onchange="validateMyBankForm()">
+                      <option value="">-- Chọn ngân hàng --</option>
+                      <option value="MB">MB Bank (Quân Đội)</option>
+                      <option value="VCB">Vietcombank</option>
+                      <option value="TCB">Techcombank</option>
+                      <option value="ICB">VietinBank</option>
+                      <option value="BIDV">BIDV</option>
+                      <option value="ACB">ACB</option>
+                      <option value="TPB">TPBank</option>
+                      <option value="VPB">VPBank</option>
+                      <option value="STB">Sacombank</option>
+                      <option value="VBA">Agribank</option>
+                      <option value="VIB">VIB</option>
+                      <option value="MSB">MSB</option>
+                      <option value="OCB">OCB</option>
+                      <option value="SHB">SHB</option>
+                      <option value="CAKE">Cake by VPBank</option>
+                      <option value="TIMO">Timo</option>
+                    </select>
+                  </div>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="myBankAccountNo">Số tài khoản <span class="req">*</span></label>
+                      <input type="text" id="myBankAccountNo" required placeholder="VD: 0987654321" class="mono-input" oninput="validateMyBankForm()" />
+                    </div>
+                    <div class="form-group">
+                      <label for="myBankAccountName">Chủ TK</label>
+                      <input type="text" id="myBankAccountName" placeholder="VD: TRAN HOANG NAM" />
+                    </div>
+                  </div>
+                  <div id="myBankHint" class="muted-text">Chọn ngân hàng và nhập STK (6–20 ký tự) để lưu.</div>
+                  <button type="submit" id="btnSaveMyBank" class="btn btn-primary" disabled>Lưu STK Cá Nhân</button>
+                </form>
+              </div>
+            </details>
 
-              <h4>Tự Động Xác Nhận Thanh Toán (MacroDroid)</h4>
-              <div class="form-stack mt-12">
-                <div class="form-group">
-                  <label for="setWebhookUrl">Link Webhook MacroDroid</label>
+            <div id="ownerCompanySection" class="settings-stack">
+              <details class="settings-section">
+                <summary class="settings-section-head">
+                  <div>
+                    <div class="settings-section-title">Thông Tin Xưởng &amp; Thông Báo</div>
+                    <div class="settings-section-sub">Tên xưởng, thông báo đầu trang và danh sách chất liệu in</div>
+                  </div>
+                  <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="settings-section-body">
+                  <form id="settingsForm" class="form-stack">
+                    <div class="form-group">
+                      <label for="setCompanyName">Tên xưởng</label>
+                      <input type="text" id="setCompanyName" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="setAnnouncement">Thông báo khách hàng</label>
+                      <textarea id="setAnnouncement" rows="2"></textarea>
+                    </div>
+                    <div class="form-group">
+                      <label for="setMaterials">Chất liệu (cách nhau dấu phẩy)</label>
+                      <input type="text" id="setMaterials" />
+                    </div>
+                    <button type="submit" class="btn btn-outline">Lưu Thông Tin Xưởng</button>
+                  </form>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary class="settings-section-head">
+                  <div>
+                    <div class="settings-section-title">Tự Động Xác Nhận Thanh Toán (Webhook)</div>
+                    <div class="settings-section-sub">Kết nối Automate / MacroDroid bắt biến động ngân hàng tự động</div>
+                  </div>
+                  <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="settings-section-body form-stack">
+                  <div class="form-group">
+                    <label for="setWebhookUrl">Link Webhook MacroDroid / Automate</label>
+                    <div class="copy-row">
+                      <input type="text" id="setWebhookUrl" readonly class="mono-input" placeholder="Bấm 'Tạo Link Bảo Mật' để khởi tạo..." />
+                      <button type="button" class="btn btn-primary btn-sm" id="btnCopyWebhookUrl" onclick="copyWebhookUrl()">Copy</button>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline btn-xs" onclick="generateWebhookSecret()">Tạo / Đổi Link Bảo Mật</button>
+                    <button type="button" class="btn btn-outline btn-xs" onclick="testBankWebhook()">Kiểm tra Webhook</button>
+                  </div>
+                  <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
+                    <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hướng dẫn cài đặt trên Android</summary>
+                    <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
+                      <li>Tải app <strong>MacroDroid</strong> hoặc <strong>Automate</strong> trên CH Play.</li>
+                      <li>Bắt thông báo từ app ngân hàng (hệ thống tự nhận mã <code>ORD|HOA HONG|HH</code>).</li>
+                      <li>Gửi HTTP <strong>POST</strong> tới Link Webhook ở trên với <code>Content-Type: application/json</code> và Body <code>{"text":"{not_title} {notification}"}</code>.</li>
+                    </ol>
+                  </details>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary class="settings-section-head">
+                  <div>
+                    <div class="settings-section-title">Email Tự Động Khi Đã In Xong</div>
+                    <div class="settings-section-sub">Tự động gửi Gmail báo khách hàng khi tích Đã in xong</div>
+                  </div>
+                  <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="settings-section-body form-stack">
+                  <div id="mailConfigStatusBox" class="info-callout"></div>
                   <div class="copy-row">
-                    <input type="text" id="setWebhookUrl" readonly class="mono-input" placeholder="Bấm 'Tạo Link Bảo Mật' để khởi tạo..." />
-                    <button type="button" class="btn btn-primary btn-sm" id="btnCopyWebhookUrl" onclick="copyWebhookUrl()">Copy</button>
+                    <input type="email" id="testMailRecipient" placeholder="Nhập email nhận thử (mặc định gửi về Gmail xưởng)" />
+                    <button type="button" class="btn btn-outline btn-sm" id="btnTestAutoEmail" onclick="testAutoEmail()">Gửi Thử Mail</button>
+                  </div>
+                  <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
+                    <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hướng dẫn cài Gmail App Password</summary>
+                    <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
+                      <li>Mở <strong>myaccount.google.com/security</strong> → bật <strong>Xác minh 2 bước</strong>.</li>
+                      <li>Mở <strong>Mật khẩu ứng dụng</strong> → tạo mã 16 ký tự.</li>
+                      <li>Thêm <code>GMAIL_USER</code> và <code>GMAIL_APP_PASSWORD</code> vào Vercel Environment Variables rồi Redeploy.</li>
+                    </ol>
+                  </details>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary class="settings-section-head">
+                  <div>
+                    <div class="settings-section-title">Sao Lưu Tự Động &amp; Khôi Phục</div>
+                    <div class="settings-section-sub">Tự gửi file backup .json lúc 08:00 hằng ngày về Gmail &amp; khôi phục dữ liệu</div>
+                  </div>
+                  <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </summary>
+                <div class="settings-section-body form-stack">
+                  <div id="backupStatusBox" class="info-callout"></div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSendBackupNow" onclick="sendBackupNow()">Gửi Backup Về Gmail Ngay</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="downloadBackupJson()">Tải File Backup (.json)</button>
+                  </div>
+                  <div class="form-group">
+                    <label for="restoreBackupFileInput">Khôi phục từ file backup (.json)</label>
+                    <div class="copy-row">
+                      <input type="file" id="restoreBackupFileInput" accept=".json,application/json" />
+                      <button type="button" class="btn btn-outline btn-sm" id="btnRestoreBackup" onclick="restoreBackupFromFile()">Khôi Phục</button>
+                    </div>
+                    <span class="muted-text" style="font-size:12px;">Chỉ bổ sung các lớp, đơn hàng, khoản chi bị thiếu (không xóa hay ghi đè dữ liệu hiện tại).</span>
                   </div>
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-outline btn-xs" onclick="generateWebhookSecret()">Tạo / Đổi Link Bảo Mật</button>
-                  <button type="button" class="btn btn-outline btn-xs" onclick="testBankWebhook()">Kiểm tra Webhook</button>
-                </div>
-                <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
-                  <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hướng dẫn cài MacroDroid trên Android</summary>
-                  <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
-                    <li>Tải app <strong>MacroDroid</strong> trên CH Play, bấm <strong>Add Macro</strong>.</li>
-                    <li>Mục <strong>Triggers</strong>: chọn <em>Device Events &rarr; Notification Received</em>, chọn app ngân hàng (hệ thống tự nhận mã <code>ORD|HOA HONG|HH</code>).</li>
-                    <li>Mục <strong>Actions</strong>: chọn <em>HTTP Request</em>, Method <strong>POST</strong>, dán Link Webhook ở trên vào URL.</li>
-                    <li><strong>Content Type</strong>: <code>application/json</code>, Body: <code>{"text":"{not_title} {notification}"}</code> rồi lưu Macro.</li>
-                  </ol>
-                </details>
-              </div>
-              <hr class="divider" />
-
-              <h4>Email Tự Động Khi Đã In Xong (Gmail)</h4>
-              <div class="form-stack mt-12">
-                <div id="mailConfigStatusBox" class="info-callout"></div>
-                <div class="copy-row">
-                  <input type="email" id="testMailRecipient" placeholder="Nhập email nhận thử (mặc định gửi về Gmail xưởng)" />
-                  <button type="button" class="btn btn-outline btn-sm" id="btnTestAutoEmail" onclick="testAutoEmail()">Gửi Thử Mail</button>
-                </div>
-                <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
-                  <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hướng dẫn lấy Gmail App Password &amp; gắn lên Vercel</summary>
-                  <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
-                    <li>Mở <strong>myaccount.google.com/security</strong> → bật <strong>Xác minh 2 bước</strong> (2-Step Verification).</li>
-                    <li>Vào mục <strong>Mật khẩu ứng dụng (App passwords)</strong> → đặt tên <code>XuongIn3D</code> → copy mã 16 ký tự.</li>
-                    <li>Vào <strong>Vercel Project &rarr; Settings &rarr; Environment Variables</strong> → thêm 2 biến: <code>GMAIL_USER</code> (Gmail xưởng) và <code>GMAIL_APP_PASSWORD</code> (16 ký tự).</li>
-                    <li>Bấm <strong>Redeploy</strong> trên Vercel → quay lại đây bấm <strong>Gửi Thử Mail</strong> để kiểm tra.</li>
-                  </ol>
-                </details>
-              </div>
-              <hr class="divider" />
-
-              <h4>Sao Lưu Tự Động &amp; Khôi Phục (Auto Backup)</h4>
-              <div class="form-stack mt-12">
-                <div id="backupStatusBox" class="info-callout"></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" id="btnSendBackupNow" onclick="sendBackupNow()">Gửi Backup Về Gmail Ngay</button>
-                  <button type="button" class="btn btn-outline btn-sm" onclick="downloadBackupJson()">Tải File Backup (.json)</button>
-                </div>
-                <div class="form-group">
-                  <label for="restoreBackupFileInput">Khôi phục từ file backup (.json)</label>
-                  <div class="copy-row">
-                    <input type="file" id="restoreBackupFileInput" accept=".json,application/json" />
-                    <button type="button" class="btn btn-outline btn-sm" id="btnRestoreBackup" onclick="restoreBackupFromFile()">Khôi Phục</button>
-                  </div>
-                  <span class="muted-text" style="font-size:12px;">Chỉ bổ sung các lớp, đơn hàng, khoản chi bị thiếu (không xóa hay ghi đè dữ liệu hiện tại).</span>
-                </div>
-              </div>
-              <hr class="divider" />
+              </details>
             </div>
-            <h4>Đổi Mật Khẩu Của Bạn</h4>
-            <form id="changePassForm" class="form-stack mt-12">
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="oldPass">Mật khẩu hiện tại</label>
-                  <input type="password" id="oldPass" required />
+
+            <details class="settings-section">
+              <summary class="settings-section-head">
+                <div>
+                  <div class="settings-section-title">Đổi Mật Khẩu Tài Khoản</div>
+                  <div class="settings-section-sub">Thay đổi mật khẩu đăng nhập tài khoản quản lý của bạn</div>
                 </div>
-                <div class="form-group">
-                  <label for="newPass">Mật khẩu mới</label>
-                  <input type="password" id="newPass" required />
-                </div>
+                <svg class="settings-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </summary>
+              <div class="settings-section-body">
+                <form id="changePassForm" class="form-stack">
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="oldPass">Mật khẩu hiện tại</label>
+                      <input type="password" id="oldPass" required />
+                    </div>
+                    <div class="form-group">
+                      <label for="newPass">Mật khẩu mới</label>
+                      <input type="password" id="newPass" required />
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-outline">Cập nhật mật khẩu</button>
+                </form>
               </div>
-              <button type="submit" class="btn btn-outline">Cập nhật mật khẩu</button>
-            </form>
+            </details>
           </div>
         </div>
       </div>
