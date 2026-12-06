@@ -9,7 +9,7 @@
   ],
   "headers": [
     {
-      "source": "/(favicon\\.svg|favicon\\.png|favicon\\.ico)",
+      "source": "/(favicon\\.svg|favicon\\.png|favicon\\.ico|images/.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
       ]
