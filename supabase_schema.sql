@@ -109,6 +109,9 @@ ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS price_per_hour NUMERIC 
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS base_fee NUMERIC NOT NULL DEFAULT 0;
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS commission_rate NUMERIC NOT NULL DEFAULT 30;
 ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS webhook_secret TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS opening_balance NUMERIC NOT NULL DEFAULT 0;
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS printers TEXT NOT NULL DEFAULT 'Máy 1 - FlashForge Creator 5 Pro';
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS strict_class_list BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS customer_email TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS is_paid BOOLEAN NOT NULL DEFAULT FALSE;
@@ -121,11 +124,62 @@ ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS assigned_to_id TEXT DEF
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS assigned_to_name TEXT DEFAULT '';
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS commission_paid BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS commission_paid_at TEXT DEFAULT '';
+ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS printer_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS filament_deducted BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS bank_code TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS bank_account_no TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS bank_account_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS commission_rate NUMERIC NULL;
+
+CREATE TABLE IF NOT EXISTS system_meta (
+  key TEXT PRIMARY KEY,
+  value_text TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS webhook_logs (
+  id TEXT PRIMARY KEY,
+  channel TEXT NOT NULL DEFAULT 'bank',
+  raw_text TEXT NOT NULL,
+  tx_fingerprint TEXT DEFAULT '',
+  matched BOOLEAN NOT NULL DEFAULT FALSE,
+  status TEXT NOT NULL DEFAULT '',
+  reason TEXT DEFAULT '',
+  order_id TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id TEXT PRIMARY KEY,
+  actor_id TEXT DEFAULT '',
+  actor_name TEXT DEFAULT '',
+  action TEXT NOT NULL,
+  target_id TEXT DEFAULT '',
+  details TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS filament_spools (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  material TEXT NOT NULL DEFAULT 'PLA',
+  color TEXT DEFAULT '',
+  initial_grams NUMERIC NOT NULL DEFAULT 1000,
+  remaining_grams NUMERIC NOT NULL DEFAULT 1000,
+  low_threshold_grams NUMERIC NOT NULL DEFAULT 150,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_orders_student_id_lower ON public.print_orders (lower(student_id));
+CREATE INDEX IF NOT EXISTS idx_orders_class_id ON public.print_orders (class_id);
+CREATE INDEX IF NOT EXISTS idx_orders_created_at_desc ON public.print_orders (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON public.sessions (expires_at);
+CREATE INDEX IF NOT EXISTS idx_webhook_logs_created ON public.webhook_logs (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_webhook_logs_fp ON public.webhook_logs (tx_fingerprint);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON public.audit_logs (created_at DESC);
 
 -- Dữ liệu mặc định ban đầu
 INSERT INTO app_settings (id, company_name, announcement, default_materials)
@@ -154,3 +208,7 @@ ALTER TABLE public.managers DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invites DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sessions DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workshop_expenses DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.system_meta DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.webhook_logs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_logs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.filament_spools DISABLE ROW LEVEL SECURITY;
