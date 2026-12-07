@@ -79,9 +79,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  const isManagerInputBusy = () => {
+    if (typeof document === 'undefined') return true;
+    if (document.hidden) return true;
+    if (state.bulkIds && state.bulkIds.size > 0) return true;
+    if (document.querySelector('.modal:not(.hidden)')) return true;
+    const active = document.activeElement;
+    if (active && active.closest('#managerDashboard') && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
+      return true;
+    }
+    return false;
+  };
+
   setInterval(() => {
-    if (state.view === 'customer') refreshPublicData(true);
-  }, 30000);
+    if (state.view === 'customer') {
+      if (!document.hidden) refreshPublicData(true);
+    } else if (state.view === 'manager' && state.session) {
+      if (!isManagerInputBusy()) loadManagerDashboard(false, true);
+    }
+  }, 25000);
 });
 
 function bindEvents() {

@@ -164,7 +164,7 @@ async function handleAcceptInvite(e) {
 // =========================================================
 // MANAGER DASHBOARD
 // =========================================================
-async function loadManagerDashboard(animate = false) {
+async function loadManagerDashboard(animate = false, silent = false) {
   if (!state.session) return;
   try {
     const query = state.includeArchived ? '?includeArchived=1' : '';
@@ -211,7 +211,7 @@ async function loadManagerDashboard(animate = false) {
     if (animate) animateManagerEntrance();
     else if (hasGsap()) setTimeout(() => ScrollTrigger.refresh(), 40);
   } catch (err) {
-    showToast(err.message, 'error');
+    if (!silent) showToast(err.message, 'error');
   }
 }
 

@@ -588,6 +588,7 @@ function openQrPayModal(orderId) {
         <span><code>${esc(addInfo)}</code> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(addInfo)}')">Copy</button></span>
       </div>
     </div>
+    <div class="qr-warn-note">Lưu ý: Nên quét QR bằng <strong>App Ngân hàng</strong> và giữ nguyên nội dung chuyển khoản (tránh chuyển qua ví ZaloPay/ShopeePay nếu app tự đổi nội dung làm mất mã đơn).</div>
     ${renderWaitStatusHtml('Đang tự động kiểm tra chuyển khoản mỗi 3 giây...')}
   `;
   openModal('qrPayModal');
@@ -699,6 +700,7 @@ function openBulkQrPayModal(targetIds = null) {
         <span><code>${esc(addInfo)}</code> <button type="button" class="btn btn-outline btn-xs" onclick="copyText('${esc(addInfo)}')">Copy</button></span>
       </div>
     </div>
+    <div class="qr-warn-note">Lưu ý: Nên quét QR bằng <strong>App Ngân hàng</strong> và giữ nguyên nội dung chuyển khoản (tránh chuyển qua ví ZaloPay/ShopeePay nếu app tự đổi nội dung làm mất mã đơn).</div>
     ${renderWaitStatusHtml('Đang tự động kiểm tra thanh toán gộp mỗi 3 giây...')}
   `;
   openModal('qrPayModal');
