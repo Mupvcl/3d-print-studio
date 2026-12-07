@@ -210,6 +210,16 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
   const quoteBody = await quoteRes.json();
   assert.equal(quoteBody.quoteMailResult.sent, 1);
   assert.deepEqual(sentQuoteEmails, [{ id: createdOrder.id, price: 45000 }]);
+
+  // Re-saving same inline quotePrice with sendQuoteMail=true also dispatches QR quote email
+  const quoteRes2 = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quotePrice: 45000, sendQuoteMail: true })
+  });
+  const quoteBody2 = await quoteRes2.json();
+  assert.equal(quoteBody2.quoteMailResult.sent, 1);
+  assert.equal(sentQuoteEmails.length, 2);
   const printRes = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
