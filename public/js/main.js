@@ -29,6 +29,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   applySavedStudentToForm();
   const hadCache = hydratePublicCache();
 
+  const shouldShowWelcome = !inviteToken && !deepPay && !deepResubmit;
+  if (shouldShowWelcome && document.getElementById('welcomeNoticeModal')) {
+    openModal('welcomeNoticeModal');
+  }
+
   const startupTasks = [refreshPublicData(hadCache)];
   if (state.token) startupTasks.push(checkExistingSession());
   if (inviteToken) startupTasks.push(checkInviteToken(inviteToken));
