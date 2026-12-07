@@ -73,6 +73,7 @@ function createInMemoryDb() {
     },
     deleteOrder: async (id) => { state.orders = state.orders.filter((o) => o.id !== id); },
     getManagers: async () => [...state.managers],
+    createManager: async (m) => { state.managers.push(m); return m; },
     updateManager: async (id, patch) => {
       const idx = state.managers.findIndex((m) => m.id === id);
       if (idx === -1) return null;
@@ -268,4 +269,66 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
   const errBody2 = await errRes2.json();
   assert.equal(errBody2.errorMailResult, null);
   assert.equal(sentErrorEmails.length, 1);
+
+  // 8. Supervisor role: can ONLY assign printer (assignedToId), all other mutations blocked (403)
+  const mkMgrRes = await fetch(`${baseUrl}/api/admin/team/create`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Thợ In 1', username: 'printer1', password: 'pass1234', role: 'manager' })
+  });
+  assert.equal(mkMgrRes.status, 200);
+  const { manager: printerMgr } = await mkMgrRes.json();
+
+  const mkSupRes = await fetch(`${baseUrl}/api/admin/team/create`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Giám Sát 1', username: 'giamsat1', password: 'pass1234', role: 'supervisor' })
+  });
+  assert.equal(mkSupRes.status, 200);
+  const supLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'giamsat1', password: 'pass1234' })
+  });
+  const { token: supToken, session: supSession } = await supLogin.json();
+  assert.equal(supSession.role, 'supervisor');
+
+  // Supervisor CAN assign printer individually & in bulk
+  const supAssign = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assignedToId: printerMgr.id })
+  });
+  assert.equal(supAssign.status, 200);
+  const supAssignBody = await supAssign.json();
+  assert.equal(supAssignBody.order.assignedToId, printerMgr.id);
+  assert.equal(supAssignBody.order.assignedToName, 'Thợ In 1');
+
+  const supBulkAssign = await fetch(`${baseUrl}/api/admin/orders/bulk`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'assign_printer', ids: [createdOrder.id], assignedToId: '' })
+  });
+  assert.equal(supBulkAssign.status, 200);
+
+  // Supervisor CANNOT edit price, status, delete, classes, or run mark_done bulk
+  const supForbiddenQuote = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quotePrice: 99000 })
+  });
+  assert.equal(supForbiddenQuote.status, 403);
+
+  const supForbiddenBulk = await fetch(`${baseUrl}/api/admin/orders/bulk`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'mark_done', ids: [createdOrder.id] })
+  });
+  assert.equal(supForbiddenBulk.status, 403);
+
+  const supForbiddenDelete = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${supToken}` }
+  });
+  assert.equal(supForbiddenDelete.status, 403);
 });
