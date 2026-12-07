@@ -944,6 +944,14 @@ function copyErrorMailBody() {
   copyText(lastErrorMailText);
 }
 
+function syncErrorSubmitButtonLabel() {
+  const chk = document.getElementById('errorAutoSendChk');
+  const btn = document.getElementById('btnSubmitErrorReport');
+  if (!btn) return;
+  const shouldSend = Boolean(chk && chk.checked && !chk.disabled);
+  btn.textContent = shouldSend ? 'Lưu & Gửi Mail Báo Lỗi' : 'Lưu Báo Lỗi';
+}
+
 function openErrorModal(orderId) {
   const o = state.mgrOrders.find(x => x.id === orderId);
   if (!o) return;
@@ -951,6 +959,31 @@ function openErrorModal(orderId) {
   document.getElementById('errorOrderSummary').innerHTML =
     `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)}${o.customerEmail ? ` • ${esc(o.customerEmail)}` : ''}`;
   document.getElementById('errorReasonInput').value = o.errorReason || '';
+
+  const mailBox = document.getElementById('errorAutoMailBox');
+  const chk = document.getElementById('errorAutoSendChk');
+  const hasCustomerEmail = Boolean(o.customerEmail && String(o.customerEmail).trim());
+  const mailConfigured = Boolean(state.mailStatus && state.mailStatus.configured);
+
+  if (chk) {
+    chk.disabled = !hasCustomerEmail || !mailConfigured;
+    chk.checked = hasCustomerEmail && mailConfigured;
+  }
+  if (mailBox) {
+    if (!hasCustomerEmail) {
+      mailBox.innerHTML = '<strong>Email khách:</strong> Đơn này chưa có địa chỉ email — sẽ lưu trạng thái File lỗi để khách thấy khi tra cứu.';
+    } else if (!mailConfigured) {
+      mailBox.innerHTML = `<strong>Chưa bật gửi Gmail tự động trên Vercel</strong> — hãy mở mục gửi thủ công bên dưới nếu cần gửi mail tới <code>${esc(o.customerEmail)}</code>.`;
+    } else {
+      mailBox.innerHTML = `<strong>Tự động gửi mail:</strong> Khi bấm Lưu, hệ thống sẽ gửi ngay thông báo kèm link nộp lại file tới <code>${esc(o.customerEmail)}</code>.`;
+    }
+  }
+  const manualDetails = document.getElementById('errorMailSection');
+  if (manualDetails && 'open' in manualDetails) {
+    manualDetails.open = false;
+  }
+
+  syncErrorSubmitButtonLabel();
   showErrorMailBox(o, o.errorReason || '');
   openModal('errorModal');
 }
@@ -960,12 +993,41 @@ function pickErrorReason(text) {
   syncErrorMailPreview();
 }
 
-async function persistErrorReport(id, errorReason) {
-  await apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
+async function persistErrorReport(id, errorReason, autoSendEmail = true) {
+  return apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'error', errorReason })
+    body: JSON.stringify({
+      status: 'error',
+      errorReason,
+      skipAutoMail: !autoSendEmail,
+      sendErrorEmail: Boolean(autoSendEmail)
+    })
   });
+}
+
+function showAutoErrorMailToast(errorMailResult, autoSendChecked) {
+  if (!autoSendChecked || !errorMailResult) {
+    showToast('Đã lưu trạng thái báo lỗi!', 'success');
+    return;
+  }
+  if (errorMailResult.sent > 0) {
+    showToast('Đã lưu báo lỗi & tự động gửi mail cho khách!', 'success');
+    return;
+  }
+  if (errorMailResult.notConfigured) {
+    showToast('Đã lưu báo lỗi (chưa bật Gmail tự động trên Vercel, hãy dùng mục gửi thủ công).', 'info');
+    return;
+  }
+  if (errorMailResult.skippedNoEmail > 0) {
+    showToast('Đã lưu báo lỗi (đơn chưa có email khách).', 'info');
+    return;
+  }
+  if (errorMailResult.failed > 0) {
+    showToast(`Đã lưu báo lỗi, nhưng gửi mail tự động bị lỗi${errorMailResult.lastError ? ': ' + errorMailResult.lastError : '.'}`, 'error');
+    return;
+  }
+  showToast('Đã lưu báo lỗi!', 'success');
 }
 
 function handleErrorMailClick(e, channelLabel) {
@@ -983,7 +1045,7 @@ function handleErrorMailClick(e, channelLabel) {
   const existing = state.mgrOrders.find(x => x.id === id);
   const needsSave = !existing || existing.status !== 'error' || (existing.errorReason || '').trim() !== errorReason;
   if (needsSave && id) {
-    persistErrorReport(id, errorReason)
+    persistErrorReport(id, errorReason, false)
       .then(() => {
         showToast(`Đã lưu báo lỗi & mở ${channelLabel} cho khách!`, 'success');
         return loadManagerDashboard();
@@ -999,13 +1061,26 @@ async function handleSaveErrorReport(e) {
   const errorReason = document.getElementById('errorReasonInput').value.trim();
   if (!errorReason) return;
 
+  const chk = document.getElementById('errorAutoSendChk');
+  const autoSend = Boolean(chk && chk.checked && !chk.disabled);
+  const btn = document.getElementById('btnSubmitErrorReport');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = autoSend ? 'Đang lưu & gửi mail...' : 'Đang lưu...';
+  }
+
   try {
-    await persistErrorReport(id, errorReason);
+    const res = await persistErrorReport(id, errorReason, autoSend);
     closeModal('errorModal');
-    showToast('Đã lưu báo lỗi!', 'success');
+    showAutoErrorMailToast(res && res.errorMailResult, autoSend);
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      syncErrorSubmitButtonLabel();
+    }
   }
 }
 
