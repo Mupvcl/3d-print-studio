@@ -42,3 +42,25 @@ test('createTxFingerprint stabilizes whitespace and prioritizes txId', () => {
   const fTx = parsers.createTxFingerprint('anything', { txId: 'FT2612345' });
   assert.equal(fTx, 'tx:FT2612345');
 });
+
+test('matchUnpaidOrdersByNameAndAmount matches ZaloPay/#SP# transfers safely when ORD code is stripped', () => {
+  const orders = [
+    { id: 'ORD-11111111', studentName: 'Hà Lê Nhật Tuấn', studentId: 'PS48111', quotePrice: 94000, isPaid: false },
+    { id: 'ORD-22222222', studentName: 'Nguyễn Văn B', studentId: 'PS48222', quotePrice: 55000, isPaid: false },
+    { id: 'ORD-33333333', studentName: 'Hà Lê Nhật Tuấn', studentId: 'PS48111', quotePrice: 30000, isPaid: true }
+  ];
+
+  const matched = parsers.matchUnpaidOrdersByNameAndAmount(
+    'Thông báo VCB Số dư TK VCB 1055***785 +94,000 VND lúc 07-12-2026 17:32:08. Ref HA LE NHAT TUAN chuyen tien#SP#02009704',
+    orders
+  );
+  assert.equal(matched.matched, true);
+  assert.equal(matched.matchMode, 'name_single');
+  assert.equal(matched.orders[0].id, 'ORD-11111111');
+
+  const mismatchAmt = parsers.matchUnpaidOrdersByNameAndAmount(
+    'Thông báo VCB +28,000 VND Ref HA LE NHAT TUAN chuyen tien#SP#',
+    orders
+  );
+  assert.equal(mismatchAmt.matched, false);
+});
