@@ -109,6 +109,7 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
   const dbApi = createInMemoryDb();
   const sentEmails = [];
   const sentErrorEmails = [];
+  const sentQuoteEmails = [];
   const mockMailer = {
     resolveBaseUrl: () => 'https://example.test',
     getMailStatus: () => ({ configured: true, provider: 'gmail', senderDisplay: 'test@gmail.com', senderEmail: 'test@gmail.com' }),
@@ -118,6 +119,10 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
     },
     sendErrorEmailForOrder: async (order) => {
       sentErrorEmails.push({ id: order.id, reason: order.errorReason });
+      return { sent: 1, failed: 0, skippedNoEmail: 0, notConfigured: false, lastError: '' };
+    },
+    sendQuoteEmailForOrder: async (order) => {
+      sentQuoteEmails.push({ id: order.id, price: order.quotePrice });
       return { sent: 1, failed: 0, skippedNoEmail: 0, notConfigured: false, lastError: '' };
     }
   };
@@ -195,12 +200,15 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
   assert.equal(goodOrderRes.status, 200);
   const { orders: [createdOrder] } = await goodOrderRes.json();
 
-  // 4. Quote + mark printed -> deducts 150g from PLA spool & sends email
-  await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+  // 4. Quote auto-sends quote email + mark printed -> deducts 150g from PLA spool & sends email
+  const quoteRes = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ weightGrams: 150, quotePrice: 45000 })
   });
+  const quoteBody = await quoteRes.json();
+  assert.equal(quoteBody.quoteMailResult.sent, 1);
+  assert.deepEqual(sentQuoteEmails, [{ id: createdOrder.id, price: 45000 }]);
   const printRes = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -220,6 +228,7 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
   });
   const wh1Json = await wh1.json();
   assert.equal(wh1Json.paid, true);
+  assert.ok(dbApi.state.orders.find((o) => o.id === createdOrder.id).paidAt);
 
   const wh2 = await fetch(`${baseUrl}/api/webhooks/bank-notify?secret=sec_test_123`, {
     method: 'POST',
