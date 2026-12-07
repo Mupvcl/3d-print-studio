@@ -311,7 +311,7 @@
           <aside class="card classes-sidebar">
             <div class="sidebar-header">
               <h3>Lớp</h3>
-              <button class="btn btn-primary btn-xs" onclick="openCreateClassModal()">+ Thêm</button>
+              <button type="button" id="btnAddClass" class="btn btn-primary btn-xs" onclick="openCreateClassModal()">+ Thêm</button>
             </div>
             <div id="mgrClassList" class="mgr-class-list"></div>
           </aside>
@@ -350,6 +350,10 @@
 
             <div id="bulkBar" class="bulk-bar hidden">
               <span>Đã chọn <strong id="bulkCount">0</strong> đơn:</span>
+              <span id="bulkAssignWrap" style="display:inline-flex;align-items:center;gap:5px;">
+                <select id="bulkAssigneeSelect" class="status-mini-select" title="Chọn người in hàng loạt"></select>
+                <button type="button" class="btn btn-primary btn-xs" onclick="runBulkAssignPrinter()">Gán người in</button>
+              </span>
               <button class="btn btn-success btn-xs" onclick="runBulkAction('mark_done')">Đã In Xong</button>
               <button class="btn btn-primary btn-xs" onclick="openBulkDoneMailModal()">Mail Xong Gộp</button>
               <button class="btn btn-outline btn-xs" onclick="runBulkAction('mark_on_bed')">Đưa Lên Bàn In</button>
@@ -602,6 +606,7 @@
                   <label for="inviteRole">Mức quyền</label>
                   <select id="inviteRole">
                     <option value="manager">Đồng quản lý</option>
+                    <option value="supervisor">Giám sát (chỉ sắp xếp người in)</option>
                     <option value="owner">Chủ xưởng</option>
                   </select>
                 </div>
@@ -642,6 +647,7 @@
                 <label for="newMgrRole">Vai trò</label>
                 <select id="newMgrRole">
                   <option value="manager">Đồng quản lý</option>
+                  <option value="supervisor">Giám sát (chỉ sắp xếp người in)</option>
                   <option value="owner">Chủ xưởng</option>
                 </select>
               </div>
@@ -657,7 +663,7 @@
       <!-- SUBTAB 3: CÀI ĐẶT & QR -->
       <div id="mgrPanelSettings" class="hidden">
         <div class="settings-layout">
-          <div class="card settings-quick-bar">
+          <div class="card settings-quick-bar" id="settingsQuickBar">
             <div class="settings-quick-row">
               <div class="settings-quick-label">
                 <strong>Link gửi khách hàng</strong>
@@ -740,7 +746,7 @@
               </div>
             </details>
 
-            <details class="settings-section">
+            <details class="settings-section" id="myBankSection">
               <summary class="settings-section-head">
                 <div>
                   <div class="settings-section-title">STK Cá Nhân Nhận Hoa Hồng</div>
@@ -927,7 +933,7 @@
               </details>
             </div>
 
-            <details class="settings-section">
+            <details class="settings-section" id="myBankSection">
               <summary class="settings-section-head">
                 <div>
                   <div class="settings-section-title">Đổi Mật Khẩu Tài Khoản</div>
@@ -1333,11 +1339,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261207c"></script>
-  <script defer src="/js/customer.js?v=20261207c"></script>
-  <script defer src="/js/manager-orders.js?v=20261207c"></script>
-  <script defer src="/js/manager-finance.js?v=20261207c"></script>
-  <script defer src="/js/manager-settings.js?v=20261207c"></script>
-  <script defer src="/js/main.js?v=20261207c"></script>
+  <script defer src="/js/core.js?v=20261207d"></script>
+  <script defer src="/js/customer.js?v=20261207d"></script>
+  <script defer src="/js/manager-orders.js?v=20261207d"></script>
+  <script defer src="/js/manager-finance.js?v=20261207d"></script>
+  <script defer src="/js/manager-settings.js?v=20261207d"></script>
+  <script defer src="/js/main.js?v=20261207d"></script>
 </body>
 </html>
