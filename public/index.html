@@ -179,8 +179,9 @@
               <option value="done">Đã in xong</option>
             </select>
             <select id="custSortOrder" onchange="renderCustomerOrders()" title="Thứ tự hiển thị">
+              <option value="fifo_time">Gửi trước lên trên (Ưu tiên #1 → cuối)</option>
+              <option value="oldest_all">Cũ nhất lên trên (tất cả)</option>
               <option value="newest">Mới gửi lên đầu</option>
-              <option value="fifo_class">Thứ tự in theo lớp (#1 → cuối)</option>
             </select>
           </div>
 
@@ -334,7 +335,8 @@
                   <option value="unpaid">Chưa thanh toán</option>
                 </select>
                 <select id="mgrSortOrder" onchange="renderManagerOrders()" title="Thứ tự sắp xếp">
-                  <option value="fifo_class">Ưu tiên in theo lớp (#1 → cuối)</option>
+                  <option value="fifo_time">Gửi trước lên trên (Ưu tiên #1 → cuối)</option>
+                  <option value="oldest_all">Cũ nhất lên trên (tất cả)</option>
                   <option value="newest">Mới gửi lên đầu</option>
                 </select>
                 <button type="button" id="btnToggleArchivedOrders" class="btn btn-outline btn-xs hidden" onclick="toggleArchivedOrders()">Hiện thêm đơn cũ (&gt;90 ngày)</button>
@@ -1307,11 +1309,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261206j"></script>
-  <script defer src="/js/customer.js?v=20261206j"></script>
-  <script defer src="/js/manager-orders.js?v=20261206j"></script>
-  <script defer src="/js/manager-finance.js?v=20261206j"></script>
-  <script defer src="/js/manager-settings.js?v=20261206j"></script>
-  <script defer src="/js/main.js?v=20261206j"></script>
+  <script defer src="/js/core.js?v=20261207a"></script>
+  <script defer src="/js/customer.js?v=20261207a"></script>
+  <script defer src="/js/manager-orders.js?v=20261207a"></script>
+  <script defer src="/js/manager-finance.js?v=20261207a"></script>
+  <script defer src="/js/manager-settings.js?v=20261207a"></script>
+  <script defer src="/js/main.js?v=20261207a"></script>
 </body>
 </html>
