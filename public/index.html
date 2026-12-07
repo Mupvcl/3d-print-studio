@@ -179,7 +179,8 @@
               <option value="done">Đã in xong</option>
             </select>
             <select id="custSortOrder" onchange="renderCustomerOrders()" title="Thứ tự hiển thị">
-              <option value="fifo_time">Gửi trước lên trên (Ưu tiên #1 → cuối)</option>
+              <option value="fifo_paid">Ưu tiên Đã TT lên đầu (Chuyển trước → in trước)</option>
+              <option value="fifo_time">Gửi trước lên trên (không phân biệt TT)</option>
               <option value="oldest_all">Cũ nhất lên trên (tất cả)</option>
               <option value="newest">Mới gửi lên đầu</option>
             </select>
@@ -325,6 +326,7 @@
                 <input type="text" id="mgrSearchInput" placeholder="Tìm tên, MSSV, tên file..." oninput="renderManagerOrders()" />
                 <select id="mgrStatusFilter" onchange="renderManagerOrders()">
                   <option value="all">Tất cả trạng thái</option>
+                  <option value="paid_waiting">Đã thanh toán — Chờ in (Ưu tiên)</option>
                   <option value="pending">Chờ duyệt / Chờ in</option>
                   <option value="error">File lỗi / Chờ sửa</option>
                   <option value="on_bed">Đã đưa lên bàn in</option>
@@ -335,7 +337,8 @@
                   <option value="unpaid">Chưa thanh toán</option>
                 </select>
                 <select id="mgrSortOrder" onchange="renderManagerOrders()" title="Thứ tự sắp xếp">
-                  <option value="fifo_time">Gửi trước lên trên (Ưu tiên #1 → cuối)</option>
+                  <option value="fifo_paid">Ưu tiên Đã TT lên đầu (Chuyển trước → in trước)</option>
+                  <option value="fifo_time">Gửi trước lên trên (không phân biệt TT)</option>
                   <option value="oldest_all">Cũ nhất lên trên (tất cả)</option>
                   <option value="newest">Mới gửi lên đầu</option>
                 </select>
@@ -1005,9 +1008,15 @@
           <input type="text" id="quoteNoteInput" placeholder="VD: 35g PLA trắng, thời gian in ~2.5 tiếng" />
         </div>
 
+        <div id="quoteAutoMailBox" class="info-callout"></div>
+        <label class="checkbox-inline" for="quoteAutoSendChk">
+          <input type="checkbox" id="quoteAutoSendChk" checked />
+          <span>Tự động gửi email báo giá kèm link QR thanh toán cho khách</span>
+        </label>
+
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal('quoteModal')">Hủy</button>
-          <button type="submit" class="btn btn-primary">Lưu Báo Giá</button>
+          <button type="submit" id="btnSaveQuoteModal" class="btn btn-primary">Lưu Báo Giá</button>
         </div>
       </form>
     </div>
@@ -1324,11 +1333,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261207b"></script>
-  <script defer src="/js/customer.js?v=20261207b"></script>
-  <script defer src="/js/manager-orders.js?v=20261207b"></script>
-  <script defer src="/js/manager-finance.js?v=20261207b"></script>
-  <script defer src="/js/manager-settings.js?v=20261207b"></script>
-  <script defer src="/js/main.js?v=20261207b"></script>
+  <script defer src="/js/core.js?v=20261207c"></script>
+  <script defer src="/js/customer.js?v=20261207c"></script>
+  <script defer src="/js/manager-orders.js?v=20261207c"></script>
+  <script defer src="/js/manager-finance.js?v=20261207c"></script>
+  <script defer src="/js/manager-settings.js?v=20261207c"></script>
+  <script defer src="/js/main.js?v=20261207c"></script>
 </body>
 </html>
