@@ -1018,36 +1018,51 @@
     <div class="modal-backdrop" onclick="closeModal('errorModal')"></div>
     <div class="modal-box">
       <div class="modal-header">
-        <h3>Báo File Lỗi Cho Khách</h3>
+        <h3>Báo File Lỗi &amp; Gửi Mail Tự Động</h3>
         <button class="modal-close" onclick="closeModal('errorModal')">&times;</button>
       </div>
       <form id="errorForm" class="form-stack">
         <input type="hidden" id="errorOrderId" />
         <div id="errorOrderSummary" class="quote-summary"></div>
+        <div id="errorAutoMailBox" class="info-callout"></div>
+
         <div class="form-group">
           <label>Chọn nhanh lỗi thường gặp:</label>
           <div class="quick-prices">
             <button type="button" class="chip-btn" onclick="pickErrorReason('Link Google Drive chưa bật quyền xem (Bất kỳ ai có đường liên kết).')">Chưa mở quyền Drive</button>
             <button type="button" class="chip-btn" onclick="pickErrorReason('File 3D bị hở lưới (non-manifold) hoặc lỗi mesh không cắt lớp được.')">Lỗi lưới / hở mesh</button>
             <button type="button" class="chip-btn" onclick="pickErrorReason('Thành chi tiết quá mỏng hoặc kích thước bị sai tỉ lệ, cần chỉnh lại.')">Thành mỏng / Sai tỉ lệ</button>
-            <button type="button" class="chip-btn" onclick="pickErrorReason('Không thấy file .STL / .3MF bên trong link Drive.')">Thiếu file STL</button>
+            <button type="button" class="chip-btn" onclick="pickErrorReason('Không thấy file .STL / .3MF bên trong link Drive.')">Thiếu file STL / 3MF</button>
+            <button type="button" class="chip-btn" onclick="pickErrorReason('File bị hỏng hoặc phần mềm cắt lớp không mở được.')">File hỏng</button>
+            <button type="button" class="chip-btn" onclick="pickErrorReason('Kích thước mô hình lớn hơn khổ bàn in, cần thu nhỏ hoặc tách khối.')">Quá khổ bàn in</button>
           </div>
         </div>
+
         <div class="form-group">
           <label for="errorReasonInput">Nội dung báo lỗi gửi khách <span class="req">*</span></label>
-          <textarea id="errorReasonInput" rows="3" required placeholder="Nhập rõ lỗi để khách biết cách sửa và up lại link..." oninput="syncErrorMailPreview()"></textarea>
+          <textarea id="errorReasonInput" rows="3" required placeholder="Nhập rõ lỗi để khách biết cách sửa và up lại link mới..." oninput="syncErrorMailPreview()"></textarea>
         </div>
-        <div id="errorMailSection" style="padding-top:10px;border-top:1px solid var(--border);">
-          <div class="info-callout" id="errorMailPreview" style="margin-bottom:10px;"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a id="btnOpenGmailError" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener noreferrer" onclick="return handleErrorMailClick(event, 'Gmail')">Lưu &amp; Mở Gmail</a>
-            <a id="btnOpenMailtoError" class="btn btn-outline btn-sm" href="#" onclick="return handleErrorMailClick(event, 'App Mail')">Mở App Mail</a>
-            <button type="button" class="btn btn-outline btn-sm" onclick="copyErrorMailBody()">Copy nội dung</button>
+
+        <label class="checkbox-inline" for="errorAutoSendChk">
+          <input type="checkbox" id="errorAutoSendChk" checked onchange="syncErrorSubmitButtonLabel()" />
+          <span>Tự động gửi email kèm link nộp lại file cho khách khi bấm Lưu</span>
+        </label>
+
+        <details id="errorMailSection" class="error-manual-details" style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
+          <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hoặc gửi thủ công qua Gmail / Copy nội dung</summary>
+          <div style="margin-top:10px;">
+            <div class="info-callout" id="errorMailPreview" style="margin-bottom:10px;"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a id="btnOpenGmailError" class="btn btn-outline btn-xs" href="#" target="_blank" rel="noopener noreferrer" onclick="return handleErrorMailClick(event, 'Gmail')">Lưu &amp; Mở Gmail</a>
+              <a id="btnOpenMailtoError" class="btn btn-outline btn-xs" href="#" onclick="return handleErrorMailClick(event, 'App Mail')">Mở App Mail</a>
+              <button type="button" class="btn btn-outline btn-xs" onclick="copyErrorMailBody()">Copy nội dung</button>
+            </div>
           </div>
-        </div>
+        </details>
+
         <div class="modal-actions">
           <button type="button" class="btn btn-ghost" onclick="closeModal('errorModal')">Đóng</button>
-          <button type="submit" class="btn btn-danger">Chỉ Lưu Báo Lỗi</button>
+          <button type="submit" id="btnSubmitErrorReport" class="btn btn-danger">Lưu &amp; Gửi Mail Báo Lỗi</button>
         </div>
       </form>
     </div>
@@ -1309,11 +1324,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261207a"></script>
-  <script defer src="/js/customer.js?v=20261207a"></script>
-  <script defer src="/js/manager-orders.js?v=20261207a"></script>
-  <script defer src="/js/manager-finance.js?v=20261207a"></script>
-  <script defer src="/js/manager-settings.js?v=20261207a"></script>
-  <script defer src="/js/main.js?v=20261207a"></script>
+  <script defer src="/js/core.js?v=20261207b"></script>
+  <script defer src="/js/customer.js?v=20261207b"></script>
+  <script defer src="/js/manager-orders.js?v=20261207b"></script>
+  <script defer src="/js/manager-finance.js?v=20261207b"></script>
+  <script defer src="/js/manager-settings.js?v=20261207b"></script>
+  <script defer src="/js/main.js?v=20261207b"></script>
 </body>
 </html>
