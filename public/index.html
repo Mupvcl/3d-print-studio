@@ -75,6 +75,16 @@
           <h2>Gửi Đơn In Mới</h2>
         </div>
 
+        <div id="orderNoticeBoard" class="order-notice-board" role="region" aria-label="Lưu ý quan trọng khi gửi đơn in 3D">
+          <div class="order-notice-title">Lưu ý quan trọng khi gửi đơn</div>
+          <ul class="order-notice-list">
+            <li><strong>Không nhận in màu:</strong> Xưởng đang nhiều đơn nên tạm thời <strong>chỉ nhận in đơn sắc</strong> (không nhận in nhiều màu).</li>
+            <li><strong>Thời gian in 3–4 ngày:</strong> Sau khi gửi đơn lên, tầm <strong>3–4 ngày sau</strong> mới in xong (ưu tiên đơn đã chuyển khoản trước).</li>
+            <li><strong>File lỗi báo qua Email:</strong> Nếu file gặp lỗi kỹ thuật, xưởng sẽ <strong>gửi mail phản hồi</strong> kèm link để bạn sửa và gửi lại.</li>
+            <li><strong>Mỗi link chỉ 1 nhân vật:</strong> 1 Link Google Drive chỉ gửi <strong>1 nhân vật / chi tiết</strong>. Muốn gửi nhiều nhân vật, hãy bấm nút <strong>+ Thêm link</strong> bên dưới.</li>
+          </ul>
+        </div>
+
         <form id="orderSubmitForm" class="form-stack">
           <div class="form-row-2">
             <div class="form-group">
@@ -102,7 +112,7 @@
 
           <div class="form-group">
             <div class="links-header">
-              <label>Link Google Drive <span class="req">*</span> <span class="muted-text" style="font-weight:400;">(bật quyền xem)</span></label>
+              <label>Link Google Drive <span class="req">*</span> <span class="muted-text" style="font-weight:400;">(1 link = 1 nhân vật, bật quyền xem)</span></label>
               <button type="button" class="btn btn-outline btn-xs" onclick="addDriveLinkRow()">+ Thêm link</button>
             </div>
             <div id="driveLinksContainer" class="drive-links-container"></div>
@@ -121,8 +131,8 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="inpColor">Màu</label>
-              <input type="text" id="inpColor" placeholder="Trắng / Đen" />
+              <label for="inpColor">Màu (đơn sắc)</label>
+              <input type="text" id="inpColor" placeholder="Trắng / Đen (không in màu)" />
             </div>
             <div class="form-group">
               <label for="inpQuantity">Số lượng</label>
@@ -1337,13 +1347,36 @@
     </div>
   </div>
 
+  <!-- WELCOME WORKSHOP NOTICE MODAL -->
+  <div id="welcomeNoticeModal" class="modal hidden">
+    <div class="modal-backdrop" onclick="closeModal('welcomeNoticeModal')"></div>
+    <div class="modal-box welcome-notice-box">
+      <div class="modal-header">
+        <h3>Thông Báo Từ Xưởng In 3D</h3>
+        <button class="modal-close" onclick="closeModal('welcomeNoticeModal')">&times;</button>
+      </div>
+      <div class="order-notice-board is-modal" style="margin-bottom:14px;">
+        <div class="order-notice-title">Vui lòng đọc kỹ trước khi gửi đơn in:</div>
+        <ul class="order-notice-list">
+          <li><strong>Không nhận in màu:</strong> Hiện tại xưởng rất nhiều đơn nên <strong>không nhận in màu</strong> (chỉ nhận in đơn sắc).</li>
+          <li><strong>Thời gian hoàn thành 3–4 ngày:</strong> Đơn gửi lên sẽ mất khoảng <strong>3–4 ngày</strong> mới in xong (đơn chuyển tiền trước được đưa lên đầu).</li>
+          <li><strong>Phản hồi file lỗi qua Email:</strong> File gửi lên có khả năng bị lỗi kỹ thuật — tụi mình sẽ <strong>gửi thông báo qua Email</strong> để bạn sửa và up lại link.</li>
+          <li><strong>Mỗi link chỉ 1 nhân vật:</strong> 1 ô Link Drive chỉ dán <strong>1 nhân vật</strong>. Nếu muốn gửi nhiều nhân vật, hãy bấm nút <strong>+ Thêm link</strong> trong form gửi đơn.</li>
+        </ul>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary btn-lg" style="width:100%;" onclick="closeModal('welcomeNoticeModal')">Đã hiểu, bắt đầu gửi đơn</button>
+      </div>
+    </div>
+  </div>
+
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261207d"></script>
-  <script defer src="/js/customer.js?v=20261207d"></script>
-  <script defer src="/js/manager-orders.js?v=20261207d"></script>
-  <script defer src="/js/manager-finance.js?v=20261207d"></script>
-  <script defer src="/js/manager-settings.js?v=20261207d"></script>
-  <script defer src="/js/main.js?v=20261207d"></script>
+  <script defer src="/js/core.js?v=20261207e"></script>
+  <script defer src="/js/customer.js?v=20261207e"></script>
+  <script defer src="/js/manager-orders.js?v=20261207e"></script>
+  <script defer src="/js/manager-finance.js?v=20261207e"></script>
+  <script defer src="/js/manager-settings.js?v=20261207e"></script>
+  <script defer src="/js/main.js?v=20261207e"></script>
 </body>
 </html>

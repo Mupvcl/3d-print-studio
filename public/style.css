@@ -1985,3 +1985,39 @@ input:focus, select:focus, textarea:focus {
     gap: 10px;
   }
 }
+
+.order-notice-board {
+  background: var(--warn-soft);
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 13px 15px;
+  margin-bottom: 14px;
+}
+
+.order-notice-board.is-modal {
+  padding: 15px 17px;
+  margin-bottom: 0;
+}
+
+.order-notice-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent-text);
+  margin-bottom: 8px;
+}
+
+.order-notice-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.welcome-notice-box {
+  max-width: 520px;
+}
