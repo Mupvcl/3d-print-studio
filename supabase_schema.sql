@@ -126,6 +126,7 @@ ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS commission_paid BOOLEAN
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS commission_paid_at TEXT DEFAULT '';
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS printer_name TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS filament_deducted BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.print_orders ADD COLUMN IF NOT EXISTS paid_at TEXT NOT NULL DEFAULT '';
 
 ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS bank_code TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.managers ADD COLUMN IF NOT EXISTS bank_account_no TEXT NOT NULL DEFAULT '';
