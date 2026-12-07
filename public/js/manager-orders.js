@@ -275,7 +275,7 @@ function renderManagerOrders() {
   const q = document.getElementById('mgrSearchInput').value.trim().toLowerCase();
   const statusF = document.getElementById('mgrStatusFilter').value;
   const sortEl = document.getElementById('mgrSortOrder');
-  const sortMode = sortEl ? sortEl.value : 'fifo_class';
+  const sortMode = sortEl ? sortEl.value : 'fifo_time';
   const tbody = document.getElementById('mgrOrdersTbody');
 
   const queueMap = buildClassQueueMap(state.mgrOrders);
@@ -298,7 +298,7 @@ function renderManagerOrders() {
     return;
   }
 
-  const sorted = sortOrdersByQueueMode(filtered, sortMode, singleClassView);
+  const sorted = sortOrdersByQueueMode(filtered, sortMode);
 
   const classOptions = (selectedId) => state.classes.map(c =>
     `<option value="${esc(c.id)}" ${c.id === selectedId ? 'selected' : ''}>${esc(c.name)}</option>`
@@ -334,7 +334,7 @@ function renderManagerOrders() {
         </td>
         <td class="col-file-drive">
           <div>
-            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in theo lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span> ` : ''}
+            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự chờ in theo thời gian gửi (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && o.className ? ' • ' + esc(o.className) : ''}</span> ` : ''}
             <strong>${esc(o.fileName)}</strong>
             ${o.resubmitCount > 0 ? `<span class="badge badge-blue">Gửi lại lần ${o.resubmitCount}</span>` : ''}
           </div>

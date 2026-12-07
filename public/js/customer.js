@@ -280,32 +280,35 @@ function orderTimestampMs(o) {
 
 function buildClassQueueMap(orders) {
   const indexMap = new Map();
-  const byClass = new Map();
+  const waiting = [];
   (orders || []).forEach((o, idx) => {
     indexMap.set(o.id, idx);
     if (!isOrderActiveInQueue(o)) return;
-    const key = o.classId || o.className || 'unassigned';
-    if (!byClass.has(key)) byClass.set(key, []);
-    byClass.get(key).push(o);
+    waiting.push(o);
+  });
+
+  waiting.sort((a, b) => {
+    const diff = orderTimestampMs(a) - orderTimestampMs(b);
+    if (diff !== 0) return diff;
+    // Preserve earliest creation when rows arrive newest-first from API
+    return (indexMap.get(b.id) || 0) - (indexMap.get(a.id) || 0);
   });
 
   const queueMap = new Map();
-  for (const list of byClass.values()) {
-    list.sort((a, b) => {
-      const diff = orderTimestampMs(a) - orderTimestampMs(b);
-      if (diff !== 0) return diff;
-      // Preserve earliest creation when rows arrive newest-first from API
-      return (indexMap.get(b.id) || 0) - (indexMap.get(a.id) || 0);
-    });
-    list.forEach((o, i) => {
-      queueMap.set(o.id, { rank: i + 1, total: list.length, className: o.className || '' });
-    });
-  }
+  waiting.forEach((o, i) => {
+    queueMap.set(o.id, { rank: i + 1, total: waiting.length });
+  });
   return queueMap;
 }
 
-function sortOrdersByQueueMode(list, mode, singleClassView) {
-  if (mode !== 'fifo_class') return [...list];
+function sortOrdersByQueueMode(list, mode) {
+  if (mode === 'newest') {
+    return [...list].sort((a, b) => orderTimestampMs(b) - orderTimestampMs(a));
+  }
+  if (mode === 'oldest_all') {
+    return [...list].sort((a, b) => orderTimestampMs(a) - orderTimestampMs(b));
+  }
+  // Default ('fifo_time' or legacy): active waiting orders sorted oldest-first globally
   const tierOf = (o) => {
     if (isOrderActiveInQueue(o)) return 0;
     if (o.status === 'on_bed' || o.status === 'printing') return 1;
@@ -316,14 +319,7 @@ function sortOrdersByQueueMode(list, mode, singleClassView) {
     const ta = tierOf(a);
     const tb = tierOf(b);
     if (ta !== tb) return ta - tb;
-    if (ta === 0) {
-      if (!singleClassView) {
-        const clsCmp = String(a.className || '').localeCompare(String(b.className || ''), 'vi');
-        if (clsCmp !== 0) return clsCmp;
-      }
-      return orderTimestampMs(a) - orderTimestampMs(b);
-    }
-    if (ta === 1 || ta === 2) {
+    if (ta <= 2) {
       return orderTimestampMs(a) - orderTimestampMs(b);
     }
     return orderTimestampMs(b) - orderTimestampMs(a);
@@ -332,7 +328,7 @@ function sortOrdersByQueueMode(list, mode, singleClassView) {
 
 function getOrderQueueInfo(o, fallbackQueueMap) {
   if (o && typeof o.queueRank === 'number' && o.queueRank > 0) {
-    return { rank: o.queueRank, total: o.queueTotal || o.queueRank, className: o.className || '' };
+    return { rank: o.queueRank, total: o.queueTotal || o.queueRank };
   }
   return fallbackQueueMap ? fallbackQueueMap.get(o.id) : null;
 }
@@ -341,7 +337,7 @@ function renderCustomerOrders(animate = true) {
   const statusEl = document.getElementById('custStatusFilter');
   const statusF = statusEl ? statusEl.value : 'all';
   const sortEl = document.getElementById('custSortOrder');
-  const sortMode = sortEl ? sortEl.value : 'newest';
+  const sortMode = sortEl ? sortEl.value : 'fifo_time';
   const listEl = document.getElementById('custOrdersList');
   if (!listEl) return;
 
@@ -375,7 +371,7 @@ function renderCustomerOrders(animate = true) {
     return;
   }
 
-  const sorted = sortOrdersByQueueMode(filtered, sortMode, singleClassView);
+  const sorted = sortOrdersByQueueMode(filtered, sortMode);
 
   listEl.innerHTML = sorted.map(o => {
     const isMine = true;
@@ -389,7 +385,7 @@ function renderCustomerOrders(animate = true) {
       <div class="cust-order-card is-mine ${o.isPrinted ? 'is-done' : ''} ${isErr ? 'is-error' : ''} ${isTargeted ? 'is-targeted' : ''}" data-order-id="${esc(o.id)}">
         <div class="cust-order-main">
           <div class="cust-order-title">
-            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự in trong lớp (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${qInfo.className ? ' • ' + esc(qInfo.className) : ''}</span>` : ''}
+            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự chờ in theo thời gian gửi (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}/${qInfo.total}</span>` : ''}
             <span>${esc(o.fileName)}</span>
             ${statusBadgeHtml(o)}
             ${o.isPaid ? (o.paymentMethod === 'cash' ? '<span class="badge badge-green">Đã TT (Tiền mặt)</span>' : '<span class="badge badge-blue">Đã TT (CK)</span>') : ''}
