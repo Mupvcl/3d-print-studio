@@ -34,6 +34,30 @@ async function checkExistingSession() {
   }
 }
 
+function getRoleDisplayLabel(role) {
+  if (role === 'owner') return 'Chủ xưởng';
+  if (role === 'supervisor') return 'Giám sát';
+  return 'Đồng quản lý';
+}
+
+function getRoleBadgeClass(role) {
+  if (role === 'owner') return 'badge-purple';
+  if (role === 'supervisor') return 'badge-amber';
+  return 'badge-blue';
+}
+
+function isOwnerSession() {
+  return Boolean(state.session && state.session.role === 'owner');
+}
+
+function isSupervisorSession() {
+  return Boolean(state.session && state.session.role === 'supervisor');
+}
+
+function canAssignPrinterSession() {
+  return isOwnerSession() || isSupervisorSession();
+}
+
 function showManagerDashboardUI() {
   if (!state.session) {
     document.getElementById('managerLoginBox').classList.remove('hidden');
@@ -45,11 +69,18 @@ function showManagerDashboardUI() {
   document.getElementById('mgrDisplayName').textContent = state.session.name;
   document.getElementById('mgrAvatar').textContent = (state.session.name || 'A').charAt(0).toUpperCase();
   const isOwner = state.session.role === 'owner';
-  document.getElementById('mgrRoleBadge').textContent = isOwner ? 'Chủ xưởng' : 'Đồng quản lý';
+  const isSupervisor = state.session.role === 'supervisor';
+  document.getElementById('mgrRoleBadge').textContent = getRoleDisplayLabel(state.session.role);
   document.getElementById('mgrUsernameLine').textContent = '@' + state.session.username;
 
   // Enforce role-based UI visibility
+  document.getElementById('subtabCommission')?.classList.toggle('hidden', isSupervisor);
+  document.getElementById('subtabFinance')?.classList.toggle('hidden', isSupervisor);
   document.getElementById('subtabTeam').classList.toggle('hidden', !isOwner);
+  document.getElementById('btnAddClass')?.classList.toggle('hidden', isSupervisor);
+  document.getElementById('btnRenameCurrentClass')?.classList.toggle('hidden', isSupervisor);
+  document.getElementById('settingsQuickBar')?.classList.toggle('hidden', isSupervisor);
+  document.getElementById('myBankSection')?.classList.toggle('hidden', isSupervisor);
   document.getElementById('ownerBankPricingSection')?.classList.toggle('hidden', !isOwner);
   document.getElementById('ownerCompanySection')?.classList.toggle('hidden', !isOwner);
   document.getElementById('ownerExpenseFormWrap')?.classList.toggle('hidden', !isOwner);
@@ -60,16 +91,24 @@ function showManagerDashboardUI() {
   document.getElementById('finExportMonth')?.classList.toggle('hidden', !isOwner);
   document.getElementById('spoolFormWrap')?.classList.toggle('hidden', !isOwner);
   document.getElementById('finSpoolActCol')?.classList.toggle('hidden', !isOwner);
-  document.querySelectorAll('#bulkBar button[onclick*="mark_paid"], #bulkBar button[onclick*="settle_commission"]').forEach(btn => {
-    btn.classList.toggle('hidden', !isOwner);
+  document.getElementById('bulkAssignWrap')?.classList.toggle('hidden', !(isOwner || isSupervisor));
+  document.querySelectorAll('#bulkBar > button').forEach(btn => {
+    const onClk = btn.getAttribute('onclick') || '';
+    if (onClk.includes('clearBulkSelection')) return;
+    if (isSupervisor) {
+      btn.classList.add('hidden');
+    } else if (onClk.includes('mark_paid') || onClk.includes('settle_commission')) {
+      btn.classList.toggle('hidden', !isOwner);
+    } else {
+      btn.classList.remove('hidden');
+    }
   });
   if (!isOwner && state.mgrSubtab === 'team') {
     switchManagerSubtab('orders');
   }
-}
-
-function isOwnerSession() {
-  return Boolean(state.session && state.session.role === 'owner');
+  if (isSupervisor && (state.mgrSubtab === 'commission' || state.mgrSubtab === 'finance' || state.mgrSubtab === 'team')) {
+    switchManagerSubtab('orders');
+  }
 }
 
 async function logoutManager() {
@@ -87,7 +126,7 @@ async function checkInviteToken(token) {
     if (data.valid) {
       document.getElementById('acceptInviteToken').value = token;
       document.getElementById('inviteModalDesc').textContent =
-        `${data.createdBy} đã mời bạn tham gia quản lý "${data.companyName}" với vai trò ${data.role === 'owner' ? 'Chủ xưởng' : 'Đồng quản lý'}.`;
+        `${data.createdBy} đã mời bạn tham gia "${data.companyName}" với vai trò ${getRoleDisplayLabel(data.role)}.`;
       openModal('inviteModal');
     }
   } catch (err) {
@@ -249,10 +288,12 @@ function renderManagerClassSidebar() {
           <div class="mgr-class-name">${esc(c.name)}</div>
           <div class="mgr-class-meta">${clsOrders.length} đơn • ${doneCnt} xong</div>
         </div>
-        <div class="mgr-class-actions" onclick="event.stopPropagation()">
-          <button class="btn btn-outline btn-xs" title="Đổi tên lớp" onclick="openRenameClassModal('${esc(c.id)}')">Sửa</button>
-          ${clsOrders.length === 0 ? `<button class="btn btn-danger-outline btn-xs" title="Xóa lớp trống" onclick="deleteClass('${esc(c.id)}')">Xóa</button>` : ''}
-        </div>
+        ${!isSupervisorSession() ? `
+          <div class="mgr-class-actions" onclick="event.stopPropagation()">
+            <button class="btn btn-outline btn-xs" title="Đổi tên lớp" onclick="openRenameClassModal('${esc(c.id)}')">Sửa</button>
+            ${clsOrders.length === 0 ? `<button class="btn btn-danger-outline btn-xs" title="Xóa lớp trống" onclick="deleteClass('${esc(c.id)}')">Xóa</button>` : ''}
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -260,7 +301,7 @@ function renderManagerClassSidebar() {
 
   const currentCls = state.classes.find(c => c.id === state.mgrSelectedClassId);
   document.getElementById('currentClassHeading').textContent = currentCls ? ('Lớp: ' + currentCls.name) : 'Tất cả các lớp';
-  document.getElementById('btnRenameCurrentClass').classList.toggle('hidden', !currentCls);
+  document.getElementById('btnRenameCurrentClass').classList.toggle('hidden', !currentCls || isSupervisorSession());
 }
 
 function selectManagerClass(clsId) {
@@ -311,12 +352,23 @@ function renderManagerOrders() {
   ).join('');
 
   const mgrOptions = (selectedMgrId) => {
-    let opts = `<option value="">Chưa gán</option>`;
+    let opts = `<option value="">Chưa gán người in</option>`;
     for (const m of state.managers) {
+      if (m.active === false && m.id !== selectedMgrId) continue;
+      if (m.role === 'supervisor' && m.id !== selectedMgrId) continue;
       opts += `<option value="${esc(m.id)}" ${m.id === selectedMgrId ? 'selected' : ''}>${esc(m.name)}</option>`;
     }
     return opts;
   };
+
+  const bulkAssignSel = document.getElementById('bulkAssigneeSelect');
+  if (bulkAssignSel) {
+    const curBulkVal = bulkAssignSel.value;
+    bulkAssignSel.innerHTML = mgrOptions(curBulkVal);
+  }
+
+  const isSupervisor = isSupervisorSession();
+  const canAssign = canAssignPrinterSession();
 
   tbody.innerHTML = sorted.map(o => {
     const checked = state.bulkIds.has(o.id) ? 'checked' : '';
@@ -333,9 +385,11 @@ function renderManagerOrders() {
           <div class="muted-text">MSSV: <code>${esc(o.studentId)}</code></div>
           ${o.customerEmail ? `<div class="muted-text mono-text" style="font-size:11.5px;">${esc(o.customerEmail)}</div>` : ''}
           <div style="margin-top:4px;">
-            <select class="status-mini-select" title="Chuyển lớp" onchange="changeOrderClass('${esc(o.id)}', this.value)">
-              ${classOptions(o.classId)}
-            </select>
+            ${isSupervisor ? `<span class="badge badge-gray">${esc(o.className)}</span>` : `
+              <select class="status-mini-select" title="Chuyển lớp" onchange="changeOrderClass('${esc(o.id)}', this.value)">
+                ${classOptions(o.classId)}
+              </select>
+            `}
           </div>
         </td>
         <td class="col-file-drive">
@@ -346,9 +400,13 @@ function renderManagerOrders() {
           </div>
           <div class="muted-text">${formatTime(o.createdAt)}</div>
           <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">Tải file</button>
-            <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer" onclick="copyOrderStudentTag('${esc(o.id)}', true)" title="Mở Google Drive và tự động copy HoTen_MSSV_Lop">Drive</a>
-            <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy không dấu, không cách, kèm lớp">Copy Tên+MSSV+Lớp</button>
+            ${isSupervisor ? `
+              <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer">Xem Drive</a>
+            ` : `
+              <button type="button" class="btn btn-success btn-xs" onclick="downloadRenamedOrder('${esc(o.id)}', this)">Tải file</button>
+              <a class="btn btn-primary btn-xs" href="${esc(o.driveLink)}" target="_blank" rel="noopener noreferrer" onclick="copyOrderStudentTag('${esc(o.id)}', true)" title="Mở Google Drive và tự động copy HoTen_MSSV_Lop">Drive</a>
+              <button type="button" class="btn btn-outline btn-xs" onclick="copyOrderStudentTag('${esc(o.id)}')" title="Copy không dấu, không cách, kèm lớp">Copy Tên+MSSV+Lớp</button>
+            `}
           </div>
           ${renderCustomerNoteHtml(o.customerNote)}
           ${isErr && o.errorReason ? `<div class="error-callout">${esc(o.errorReason)}</div>` : ''}
@@ -358,40 +416,51 @@ function renderManagerOrders() {
           <div class="muted-text" style="margin-top:2px;">SL: <strong>${o.quantity || 1}</strong></div>
         </td>
         <td>
-          <div class="inline-quote-wrap">
-            <input type="number" class="inline-price-input" id="price_${esc(o.id)}" value="${o.quotePrice !== null && o.quotePrice !== undefined ? o.quotePrice : ''}" placeholder="Giá VNĐ" min="0" step="1000" />
-            <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh" onclick="saveInlinePrice('${esc(o.id)}')">Lưu</button>
-            <button type="button" class="btn btn-primary btn-xs" title="Tính tiền theo gram/giờ" onclick="openQuoteModal('${esc(o.id)}')">Tính</button>
-          </div>
+          ${isSupervisor ? `
+            <div class="mono-text" style="font-weight:600;">${hasQuote ? Number(o.quotePrice).toLocaleString('vi-VN') + ' đ' : '<span class="muted-text">Chưa báo giá</span>'}</div>
+          ` : `
+            <div class="inline-quote-wrap">
+              <input type="number" class="inline-price-input" id="price_${esc(o.id)}" value="${o.quotePrice !== null && o.quotePrice !== undefined ? o.quotePrice : ''}" placeholder="Giá VNĐ" min="0" step="1000" />
+              <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh" onclick="saveInlinePrice('${esc(o.id)}')">Lưu</button>
+              <button type="button" class="btn btn-primary btn-xs" title="Tính tiền theo gram/giờ" onclick="openQuoteModal('${esc(o.id)}')">Tính</button>
+            </div>
+          `}
           ${(o.weightGrams || o.printHours) ? `<div class="muted-text" style="margin-top:3px;">${o.weightGrams || 0}g • ${o.printHours || 0}h</div>` : ''}
           ${o.quoteNote ? `<div class="muted-text" style="margin-top:2px;">${esc(o.quoteNote)}</div>` : ''}
         </td>
         <td>
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
-            <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" ${(!hasQuote && !o.isPrinted) ? 'style="opacity:0.65;" title="Cần báo giá trước khi tích đã in xong"' : ''} onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
-              ${o.isPrinted ? 'Đã in xong' : (hasQuote ? 'Đánh dấu đã in' : 'Báo giá trước')}
-            </button>
-            ${isOwnerSession() ? `
-              <select class="status-mini-select" title="Trạng thái thanh toán" onchange="changeOrderPaymentMethod('${esc(o.id)}', this.value)">
-                <option value="" ${!o.isPaid ? 'selected' : ''}>Chưa thanh toán</option>
-                <option value="transfer" ${o.isPaid && o.paymentMethod !== 'cash' ? 'selected' : ''}>Đã TT (CK)</option>
-                <option value="cash" ${o.isPaid && o.paymentMethod === 'cash' ? 'selected' : ''}>Đã TT (Tiền mặt)</option>
-              </select>
-            ` : `
+            ${isSupervisor ? `
+              ${statusBadgeHtml(o)}
               <span class="badge ${o.isPaid ? (o.paymentMethod === 'cash' ? 'badge-green' : 'badge-blue') : 'badge-gray'}">
                 ${o.isPaid ? (o.paymentMethod === 'cash' ? 'Đã TT (Tiền mặt)' : 'Đã TT (CK)') : 'Chưa thanh toán'}
               </span>
+            ` : `
+              <button type="button" class="done-toggle-btn ${o.isPrinted ? 'checked' : ''}" ${(!hasQuote && !o.isPrinted) ? 'style="opacity:0.65;" title="Cần báo giá trước khi tích đã in xong"' : ''} onclick="togglePrinted('${esc(o.id)}', ${!o.isPrinted})">
+                ${o.isPrinted ? 'Đã in xong' : (hasQuote ? 'Đánh dấu đã in' : 'Báo giá trước')}
+              </button>
+              ${isOwnerSession() ? `
+                <select class="status-mini-select" title="Trạng thái thanh toán" onchange="changeOrderPaymentMethod('${esc(o.id)}', this.value)">
+                  <option value="" ${!o.isPaid ? 'selected' : ''}>Chưa thanh toán</option>
+                  <option value="transfer" ${o.isPaid && o.paymentMethod !== 'cash' ? 'selected' : ''}>Đã TT (CK)</option>
+                  <option value="cash" ${o.isPaid && o.paymentMethod === 'cash' ? 'selected' : ''}>Đã TT (Tiền mặt)</option>
+                </select>
+              ` : `
+                <span class="badge ${o.isPaid ? (o.paymentMethod === 'cash' ? 'badge-green' : 'badge-blue') : 'badge-gray'}">
+                  ${o.isPaid ? (o.paymentMethod === 'cash' ? 'Đã TT (Tiền mặt)' : 'Đã TT (CK)') : 'Chưa thanh toán'}
+                </span>
+              `}
+              <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
+                <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
+                <option value="on_bed" ${o.status === 'on_bed' ? 'selected' : ''}>Đã đưa lên bàn in</option>
+                <option value="error" ${o.status === 'error' ? 'selected' : ''}>File lỗi</option>
+                <option value="printing" ${o.status === 'printing' ? 'selected' : ''}>Đang in</option>
+                <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>
+                <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Đã giao khách</option>
+              </select>
             `}
-            <select class="status-mini-select" onchange="changeOrderStatus('${esc(o.id)}', this.value)">
-              <option value="pending" ${o.status === 'pending' ? 'selected' : ''}>Chờ xử lý</option>
-              <option value="on_bed" ${o.status === 'on_bed' ? 'selected' : ''}>Đã đưa lên bàn in</option>
-              <option value="error" ${o.status === 'error' ? 'selected' : ''}>File lỗi</option>
-              <option value="printing" ${o.status === 'printing' ? 'selected' : ''}>Đang in</option>
-              <option value="done" ${o.status === 'done' ? 'selected' : ''}>Đã in xong</option>
-              <option value="delivered" ${o.status === 'delivered' ? 'selected' : ''}>Đã giao khách</option>
-            </select>
-            ${isOwnerSession() ? `
-              <select class="status-mini-select" title="Người phụ trách chia hoa hồng" onchange="changeOrderAssignee('${esc(o.id)}', this.value)">
+            ${canAssign ? `
+              <select class="status-mini-select" title="Sắp xếp người in (phụ trách)" onchange="changeOrderAssignee('${esc(o.id)}', this.value)">
                 ${mgrOptions(o.assignedToId)}
               </select>
             ` : `
@@ -401,12 +470,14 @@ function renderManagerOrders() {
           </div>
         </td>
         <td class="col-actions">
-          <div style="display:flex;flex-direction:column;gap:5px;">
-            <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">Báo lỗi</button>
-            ${isErr ? `<button type="button" class="btn btn-primary btn-xs" onclick="openErrorModal('${esc(o.id)}')">Mail lỗi</button>` : ''}
-            ${(o.isPrinted || o.status === 'done' || o.status === 'delivered') ? `<button type="button" class="btn btn-success btn-xs" onclick="openDoneMailModal('${esc(o.id)}')">Mail xong</button>` : ''}
-            <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">Xóa</button>
-          </div>
+          ${isSupervisor ? `<span class="muted-text" style="font-size:12px;">Chỉ phân công in</span>` : `
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <button type="button" class="btn btn-outline btn-xs" onclick="openErrorModal('${esc(o.id)}')">Báo lỗi</button>
+              ${isErr ? `<button type="button" class="btn btn-primary btn-xs" onclick="openErrorModal('${esc(o.id)}')">Mail lỗi</button>` : ''}
+              ${(o.isPrinted || o.status === 'done' || o.status === 'delivered') ? `<button type="button" class="btn btn-success btn-xs" onclick="openDoneMailModal('${esc(o.id)}')">Mail xong</button>` : ''}
+              <button type="button" class="btn btn-danger-outline btn-xs" onclick="deleteOrder('${esc(o.id)}')">Xóa</button>
+            </div>
+          `}
         </td>
       </tr>
     `;
@@ -1190,6 +1261,25 @@ function updateBulkBar() {
   const bar = document.getElementById('bulkBar');
   document.getElementById('bulkCount').textContent = state.bulkIds.size;
   bar.classList.toggle('hidden', state.bulkIds.size === 0);
+}
+
+async function runBulkAssignPrinter() {
+  if (state.bulkIds.size === 0) return;
+  const sel = document.getElementById('bulkAssigneeSelect');
+  const assignedToId = sel ? sel.value : '';
+  const selectedIds = Array.from(state.bulkIds);
+  try {
+    const data = await apiFetch('/api/admin/orders/bulk', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'assign_printer', ids: selectedIds, assignedToId })
+    });
+    clearBulkSelection();
+    showToast(`Đã sắp xếp người in cho ${data.updated || selectedIds.length} đơn!`, 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
 }
 
 async function runBulkAction(action) {

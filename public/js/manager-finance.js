@@ -85,6 +85,7 @@ function renderCommissionPanel() {
 
   const perMgr = {};
   for (const m of state.managers) {
+    if (m.role === 'supervisor') continue;
     perMgr[m.id] = {
       mgr: m,
       rate: m.commissionRate !== null && m.commissionRate !== undefined ? Number(m.commissionRate) : defaultRate,
@@ -136,7 +137,7 @@ function renderCommissionPanel() {
       <div class="comm-mgr-card">
         <div class="comm-mgr-head">
           <div>
-            <div><strong>${esc(m.name)}</strong> <span class="badge ${m.role === 'owner' ? 'badge-purple' : 'badge-blue'}">${m.role === 'owner' ? 'Chủ xưởng' : 'Quản lý'}</span></div>
+            <div><strong>${esc(m.name)}</strong> <span class="badge ${getRoleBadgeClass(m.role)}">${getRoleDisplayLabel(m.role)}</span></div>
             <div class="muted-text mono-text">Mức chia: ${b.rate}% · ${hasBank ? esc(m.bankCode + ' ' + m.bankAccountNo) : 'Chưa có STK'}</div>
           </div>
           ${canEditBank ? `<button type="button" class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">${ownerView ? '✏️ STK / %' : '✏️ Nhập STK'}</button>` : ''}

@@ -73,19 +73,20 @@ function renderTeamPanel() {
     const isSelf = state.session && m.id === state.session.managerId;
     const rate = m.commissionRate !== null && m.commissionRate !== undefined ? m.commissionRate : (state.settings.commissionRate ?? 30);
     const bankLabel = m.bankCode && m.bankAccountNo ? `${m.bankCode} · ${m.bankAccountNo}` : 'Chưa nhập STK';
+    const isSup = m.role === 'supervisor';
     return `
       <div class="list-item-box">
         <div>
           <div>
             <strong>${esc(m.name)}</strong> (<code>@${esc(m.username)}</code>)
-            <span class="badge ${m.role === 'owner' ? 'badge-purple' : 'badge-blue'}">${m.role === 'owner' ? 'Chủ xưởng' : 'Đồng quản lý'}</span>
-            <span class="badge badge-amber">Hoa hồng ${rate}%</span>
+            <span class="badge ${getRoleBadgeClass(m.role)}">${getRoleDisplayLabel(m.role)}</span>
+            ${isSup ? '<span class="badge badge-gray">Chỉ sắp xếp người in</span>' : `<span class="badge badge-amber">Hoa hồng ${rate}%</span>`}
             ${!m.active ? '<span class="badge badge-gray">Đã khóa</span>' : ''}
           </div>
-          <div class="muted-text">STK nhận 30%: <code>${esc(bankLabel)}</code> • Tạo bởi: ${esc(m.createdBy || 'system')}</div>
+          <div class="muted-text">${isSup ? 'Quyền: Sắp xếp người in cho tất cả đơn hàng' : `STK nhận 30%: <code>${esc(bankLabel)}</code>`} • Tạo bởi: ${esc(m.createdBy || 'system')}</div>
         </div>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">STK / %</button>
+          ${!isSup ? `<button class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">STK / %</button>` : ''}
           ${!isSelf ? `
             <button class="btn btn-outline btn-xs" onclick="toggleManagerActive('${esc(m.id)}', ${!m.active})">${m.active ? 'Tạm khóa' : 'Mở khóa'}</button>
             <button class="btn btn-danger-outline btn-xs" onclick="deleteManager('${esc(m.id)}')">Thu hồi</button>
