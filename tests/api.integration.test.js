@@ -108,12 +108,17 @@ function createInMemoryDb() {
 test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webhook idempotency, filament deduct & monthly CSV', async (t) => {
   const dbApi = createInMemoryDb();
   const sentEmails = [];
+  const sentErrorEmails = [];
   const mockMailer = {
     resolveBaseUrl: () => 'https://example.test',
     getMailStatus: () => ({ configured: true, provider: 'gmail', senderDisplay: 'test@gmail.com', senderEmail: 'test@gmail.com' }),
     sendDoneEmailsForOrders: async (ordersList) => {
       for (const o of ordersList) sentEmails.push(o.id);
       return { sent: ordersList.length, failed: 0, skippedNoEmail: 0 };
+    },
+    sendErrorEmailForOrder: async (order) => {
+      sentErrorEmails.push({ id: order.id, reason: order.errorReason });
+      return { sent: 1, failed: 0, skippedNoEmail: 0, notConfigured: false, lastError: '' };
     }
   };
   const mockSecurity = {
@@ -234,4 +239,24 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
   assert.ok(csvText.includes('gear.stl'));
   assert.ok(csvText.includes('TỔNG CỘNG'));
   assert.ok(csvText.includes('45000'));
+
+  // 7. Error report auto-sends error email (and skipAutoMail skips it)
+  const errRes1 = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'error', errorReason: 'Chưa mở quyền Drive' })
+  });
+  const errBody1 = await errRes1.json();
+  assert.equal(errBody1.order.status, 'error');
+  assert.equal(errBody1.errorMailResult.sent, 1);
+  assert.deepEqual(sentErrorEmails, [{ id: createdOrder.id, reason: 'Chưa mở quyền Drive' }]);
+
+  const errRes2 = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'error', errorReason: 'Lỗi lưới mới', skipAutoMail: true })
+  });
+  const errBody2 = await errRes2.json();
+  assert.equal(errBody2.errorMailResult, null);
+  assert.equal(sentErrorEmails.length, 1);
 });
