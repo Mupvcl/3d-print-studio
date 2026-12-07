@@ -275,7 +275,7 @@ function renderManagerOrders() {
   const q = document.getElementById('mgrSearchInput').value.trim().toLowerCase();
   const statusF = document.getElementById('mgrStatusFilter').value;
   const sortEl = document.getElementById('mgrSortOrder');
-  const sortMode = sortEl ? sortEl.value : 'fifo_time';
+  const sortMode = sortEl ? sortEl.value : 'fifo_paid';
   const tbody = document.getElementById('mgrOrdersTbody');
 
   const queueMap = buildClassQueueMap(state.mgrOrders);
@@ -283,9 +283,15 @@ function renderManagerOrders() {
 
   const filtered = state.mgrOrders.filter(o => {
     if (singleClassView && o.classId !== state.mgrSelectedClassId) return false;
-    if (statusF === 'unquoted' && o.quotePrice !== null && o.quotePrice !== undefined) return false;
-    else if (statusF === 'unpaid' && o.isPaid) return false;
-    else if (statusF !== 'all' && statusF !== 'unquoted' && statusF !== 'unpaid' && o.status !== statusF) return false;
+    if (statusF === 'paid_waiting') {
+      if (!o.isPaid || o.isPrinted || o.status === 'done' || o.status === 'delivered' || o.status === 'error') return false;
+    } else if (statusF === 'unquoted') {
+      if (o.quotePrice !== null && o.quotePrice !== undefined) return false;
+    } else if (statusF === 'unpaid') {
+      if (o.isPaid) return false;
+    } else if (statusF !== 'all' && o.status !== statusF) {
+      return false;
+    }
     if (q) {
       const hay = `${o.studentName} ${o.studentId} ${o.className} ${o.fileName}`.toLowerCase();
       if (!hay.includes(q)) return false;
@@ -334,7 +340,7 @@ function renderManagerOrders() {
         </td>
         <td class="col-file-drive">
           <div>
-            ${qInfo ? `<span class="queue-badge ${qInfo.rank === 1 ? 'is-top' : ''}" title="Thứ tự chờ in theo thời gian gửi (${qInfo.rank}/${qInfo.total})">Ưu tiên #${qInfo.rank}${!singleClassView && o.className ? ' • ' + esc(o.className) : ''}</span> ` : ''}
+            ${qInfo ? `<span class="queue-badge ${qInfo.isPaid ? 'is-top' : ''}" title="${qInfo.isPaid ? `Đã thanh toán (${formatTime(o.paidAt || o.updatedAt)}) — ưu tiên in #${qInfo.rank}/${qInfo.total}` : `Chưa thanh toán — xếp sau đơn đã TT (${qInfo.rank}/${qInfo.total})`}">${qInfo.isPaid ? `Ưu tiên in #${qInfo.rank} • Đã TT` : `Chờ TT #${qInfo.rank}`}${!singleClassView && o.className ? ' • ' + esc(o.className) : ''}</span> ` : ''}
             <strong>${esc(o.fileName)}</strong>
             ${o.resubmitCount > 0 ? `<span class="badge badge-blue">Gửi lại lần ${o.resubmitCount}</span>` : ''}
           </div>
@@ -620,15 +626,39 @@ async function changeOrderClass(orderId, newClassId) {
   }
 }
 
+function showAutoQuoteMailToast(baseText, quoteMailResult) {
+  if (!quoteMailResult) {
+    showToast(baseText, 'success');
+    return;
+  }
+  if (quoteMailResult.sent > 0) {
+    showToast(`${baseText} Đã tự động gửi mail báo giá + link QR cho khách!`, 'success');
+    return;
+  }
+  if (quoteMailResult.notConfigured) {
+    showToast(`${baseText} (Chưa bật Gmail tự động trên Vercel.)`, 'info');
+    return;
+  }
+  if (quoteMailResult.skippedNoEmail > 0) {
+    showToast(`${baseText} (Đơn chưa có email khách.)`, 'info');
+    return;
+  }
+  if (quoteMailResult.failed > 0) {
+    showToast(`${baseText} Nhưng gửi mail báo giá lỗi${quoteMailResult.lastError ? ': ' + quoteMailResult.lastError : '.'}`, 'error');
+    return;
+  }
+  showToast(baseText, 'success');
+}
+
 async function saveInlinePrice(orderId) {
   const val = document.getElementById('price_' + orderId).value;
   try {
-    await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
+    const res = await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ quotePrice: val === '' ? null : Number(val) })
     });
-    showToast('Đã lưu báo giá cho khách!', 'success');
+    showAutoQuoteMailToast('Đã lưu báo giá cho khách!', res && res.quoteMailResult);
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
@@ -660,6 +690,26 @@ function openQuoteModal(orderId) {
   document.getElementById('quoteNoteInput').value = o.quoteNote || '';
   document.getElementById('quoteOrderSummary').innerHTML =
     `<strong>${esc(o.fileName)}</strong><br/>Khách: ${esc(o.studentName)} (${esc(o.studentId)}) • Lớp: ${esc(o.className)} • SL: ${qty}`;
+
+  const qMailBox = document.getElementById('quoteAutoMailBox');
+  const qChk = document.getElementById('quoteAutoSendChk');
+  const hasCustEmail = Boolean(o.customerEmail && String(o.customerEmail).trim());
+  const mailConfigured = Boolean(state.mailStatus && state.mailStatus.configured);
+  if (qChk) {
+    qChk.disabled = !hasCustEmail || !mailConfigured || Boolean(o.isPaid);
+    qChk.checked = hasCustEmail && mailConfigured && !o.isPaid;
+  }
+  if (qMailBox) {
+    if (o.isPaid) {
+      qMailBox.innerHTML = 'Đơn này <strong>đã thanh toán</strong> — không cần gửi lại mail nhắc QR.';
+    } else if (!hasCustEmail) {
+      qMailBox.innerHTML = 'Đơn chưa có email khách — khách sẽ xem báo giá trực tiếp khi tra cứu theo MSSV.';
+    } else if (!mailConfigured) {
+      qMailBox.innerHTML = 'Chưa bật gửi Gmail tự động trên Vercel.';
+    } else {
+      qMailBox.innerHTML = `<strong>Tự động gửi mail báo giá:</strong> Sẽ gửi kèm link mở thẳng mã QR thanh toán tới <code>${esc(o.customerEmail)}</code>.`;
+    }
+  }
   openModal('quoteModal');
 }
 
@@ -701,24 +751,38 @@ async function handleSaveQuote(e) {
   const hVal = document.getElementById('quoteHoursInput').value;
   const priceVal = document.getElementById('quotePriceInput').value;
   const noteVal = document.getElementById('quoteNoteInput').value.trim();
+  const qChk = document.getElementById('quoteAutoSendChk');
+  const sendQuoteMail = Boolean(qChk && qChk.checked && !qChk.disabled);
+  const btn = document.getElementById('btnSaveQuoteModal');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = sendQuoteMail ? 'Đang lưu & gửi mail...' : 'Đang lưu...';
+  }
 
   try {
-    await apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
+    const res = await apiFetch('/api/admin/orders/' + encodeURIComponent(id), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         weightGrams: gVal === '' ? null : Number(gVal),
         printHours: hVal === '' ? null : Number(hVal),
         quotePrice: priceVal === '' ? null : Number(priceVal),
-        quoteNote: noteVal
+        quoteNote: noteVal,
+        skipQuoteMail: !sendQuoteMail,
+        sendQuoteMail
       })
     });
     document.getElementById('quoteNoteInput').dataset.auto = '';
     closeModal('quoteModal');
-    showToast('Đã tính và gửi báo giá cho khách!', 'success');
+    showAutoQuoteMailToast('Đã tính và lưu báo giá!', res && res.quoteMailResult);
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Lưu Báo Giá';
+    }
   }
 }
 
