@@ -421,7 +421,7 @@ function renderManagerOrders() {
           ` : `
             <div class="inline-quote-wrap">
               <input type="number" class="inline-price-input" id="price_${esc(o.id)}" value="${o.quotePrice !== null && o.quotePrice !== undefined ? o.quotePrice : ''}" placeholder="Giá VNĐ" min="0" step="1000" />
-              <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh" onclick="saveInlinePrice('${esc(o.id)}')">Lưu</button>
+              <button type="button" class="btn btn-outline btn-xs" title="Lưu giá nhanh &amp; gửi mail QR" onclick="saveInlinePrice('${esc(o.id)}', this)">Lưu</button>
               <button type="button" class="btn btn-primary btn-xs" title="Tính tiền theo gram/giờ" onclick="openQuoteModal('${esc(o.id)}')">Tính</button>
             </div>
           `}
@@ -721,18 +721,33 @@ function showAutoQuoteMailToast(baseText, quoteMailResult) {
   showToast(baseText, 'success');
 }
 
-async function saveInlinePrice(orderId) {
-  const val = document.getElementById('price_' + orderId).value;
+async function saveInlinePrice(orderId, btnEl = null) {
+  const val = document.getElementById('price_' + orderId).value.trim();
+  const parsedPrice = val === '' ? null : Number(val);
+  const sendQuoteMail = parsedPrice !== null && !Number.isNaN(parsedPrice) && parsedPrice > 0;
+  const origText = btnEl ? btnEl.textContent : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '...';
+  }
   try {
     const res = await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ quotePrice: val === '' ? null : Number(val) })
+      body: JSON.stringify({
+        quotePrice: parsedPrice,
+        sendQuoteMail
+      })
     });
     showAutoQuoteMailToast('Đã lưu báo giá cho khách!', res && res.quoteMailResult);
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = origText || 'Lưu';
+    }
   }
 }
 
