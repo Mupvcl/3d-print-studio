@@ -375,6 +375,16 @@
               <button class="btn btn-ghost btn-xs" onclick="clearBulkSelection()">Bỏ chọn</button>
             </div>
 
+            <div id="techOrderTabs" class="mgr-subtabs hidden" style="margin-bottom:12px;">
+              <button type="button" class="subtab-btn active" id="techTabPaidBtn" onclick="switchTechOrderTab('paid')">
+                Đã chuyển khoản (Chờ &amp; Đang in) <span class="badge badge-blue" id="techPaidCount">0</span>
+              </button>
+              <button type="button" class="subtab-btn" id="techTabEstimateBtn" onclick="switchTechOrderTab('estimate')">
+                Danh sách ước lượng (Chưa TT) <span class="badge badge-gray" id="techEstimateCount">0</span>
+              </button>
+            </div>
+            <div id="roleWorkflowNotice" class="info-callout hidden" style="margin-bottom:12px;"></div>
+
             <div class="table-responsive">
               <table class="orders-table orders-cards-mobile">
                 <thead>
@@ -450,7 +460,7 @@
               <thead>
                 <tr>
                   <th>Đơn &amp; Khách</th>
-                  <th>Phụ trách</th>
+                  <th>Kế toán / Kỹ thuật / Quản lý</th>
                   <th>Giá báo</th>
                   <th>Xưởng giữ</th>
                   <th>Hoa hồng</th>
@@ -516,6 +526,16 @@
             <div id="managerExpenseNotice" class="info-callout hidden" style="margin-bottom:12px;">
               Chỉ Chủ xưởng được thêm hoặc xóa khoản chi; tất cả quản lý đều xem được bảng tổng hợp này.
             </div>
+            <div id="techOrderTabs" class="mgr-subtabs hidden" style="margin-bottom:12px;">
+              <button type="button" class="subtab-btn active" id="techTabPaidBtn" onclick="switchTechOrderTab('paid')">
+                Đã chuyển khoản (Chờ &amp; Đang in) <span class="badge badge-blue" id="techPaidCount">0</span>
+              </button>
+              <button type="button" class="subtab-btn" id="techTabEstimateBtn" onclick="switchTechOrderTab('estimate')">
+                Danh sách ước lượng (Chưa TT) <span class="badge badge-gray" id="techEstimateCount">0</span>
+              </button>
+            </div>
+            <div id="roleWorkflowNotice" class="info-callout hidden" style="margin-bottom:12px;"></div>
+
             <div class="table-responsive">
               <table class="orders-table orders-cards-mobile">
                 <thead>
@@ -538,6 +558,16 @@
                 <button type="button" id="btnExportFinanceCsv" class="btn btn-outline btn-xs hidden" onclick="exportCsv('finance', 'finExportMonth')">Xuất Excel Thu Chi</button>
               </div>
             </div>
+            <div id="techOrderTabs" class="mgr-subtabs hidden" style="margin-bottom:12px;">
+              <button type="button" class="subtab-btn active" id="techTabPaidBtn" onclick="switchTechOrderTab('paid')">
+                Đã chuyển khoản (Chờ &amp; Đang in) <span class="badge badge-blue" id="techPaidCount">0</span>
+              </button>
+              <button type="button" class="subtab-btn" id="techTabEstimateBtn" onclick="switchTechOrderTab('estimate')">
+                Danh sách ước lượng (Chưa TT) <span class="badge badge-gray" id="techEstimateCount">0</span>
+              </button>
+            </div>
+            <div id="roleWorkflowNotice" class="info-callout hidden" style="margin-bottom:12px;"></div>
+
             <div class="table-responsive">
               <table class="orders-table orders-cards-mobile">
                 <thead>
@@ -615,9 +645,9 @@
                 <div class="form-group">
                   <label for="inviteRole">Mức quyền</label>
                   <select id="inviteRole">
-                    <option value="manager">Đồng quản lý</option>
-                    <option value="supervisor">Giám sát (chỉ sắp xếp người in)</option>
-                    <option value="owner">Chủ xưởng</option>
+                    <option value="accountant">Kế toán (Xem file &amp; báo giá)</option>
+                    <option value="technician">Kỹ thuật (Nhận đơn đã CK &amp; in)</option>
+                    <option value="owner">Quản lý (Toàn quyền xưởng)</option>
                   </select>
                 </div>
               </div>
@@ -656,9 +686,9 @@
               <div class="form-group">
                 <label for="newMgrRole">Vai trò</label>
                 <select id="newMgrRole">
-                  <option value="manager">Đồng quản lý</option>
-                  <option value="supervisor">Giám sát (chỉ sắp xếp người in)</option>
-                  <option value="owner">Chủ xưởng</option>
+                  <option value="accountant">Kế toán (Xem file &amp; báo giá)</option>
+                  <option value="technician">Kỹ thuật (Nhận đơn đã CK &amp; in)</option>
+                  <option value="owner">Quản lý (Toàn quyền xưởng)</option>
                 </select>
               </div>
               <button type="submit" class="btn btn-success">Tạo Tài Khoản</button>
@@ -1373,11 +1403,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261208a"></script>
-  <script defer src="/js/customer.js?v=20261208a"></script>
-  <script defer src="/js/manager-orders.js?v=20261208a"></script>
-  <script defer src="/js/manager-finance.js?v=20261208a"></script>
-  <script defer src="/js/manager-settings.js?v=20261208a"></script>
-  <script defer src="/js/main.js?v=20261208a"></script>
+  <script defer src="/js/core.js?v=20261208b"></script>
+  <script defer src="/js/customer.js?v=20261208b"></script>
+  <script defer src="/js/manager-orders.js?v=20261208b"></script>
+  <script defer src="/js/manager-finance.js?v=20261208b"></script>
+  <script defer src="/js/manager-settings.js?v=20261208b"></script>
+  <script defer src="/js/main.js?v=20261208b"></script>
 </body>
 </html>
