@@ -34,6 +34,7 @@ const state = {
   cronProtected: false,
   custSelectedClassId: 'all',
   mgrSelectedClassId: 'all',
+  techTab: 'paid', // 'paid' | 'estimate'
   driveRows: [{ fileName: '', driveLink: '' }],
   bulkIds: new Set(),
   savedStudent: loadSavedStudent()
@@ -247,6 +248,108 @@ function toggleTheme() {
 // =========================================================
 // HELPERS
 // =========================================================
+function normalizeClientRole(role) {
+  const r = String(role || '').trim().toLowerCase();
+  if (r === 'owner' || r === 'admin') return 'owner';
+  if (r === 'technician' || r === 'tech' || r === 'supervisor') return 'technician';
+  return 'accountant';
+}
+
+function getClientCommissionBreakdown(order) {
+  const price = Math.round(Number((order && order.quotePrice) || 0));
+  const totalRate = Number(state.settings.commissionRate ?? 30);
+  const model = (order && order.commissionModel === 'legacy_30') ? 'legacy_30' : 'split_3';
+  if (price <= 0) {
+    return { model, totalRate, price: 0, shares: [], totalComm: 0, paidComm: 0, unpaidComm: 0, shopShare: 0 };
+  }
+
+  if (model === 'legacy_30') {
+    if (!order.assignedToId) {
+      return { model, totalRate, price, shares: [], totalComm: 0, paidComm: 0, unpaidComm: 0, shopShare: price };
+    }
+    const mgr = (state.managers || []).find(m => m.id === order.assignedToId);
+    const rate = (mgr && mgr.commissionRate !== null && mgr.commissionRate !== undefined) ? Number(mgr.commissionRate) : totalRate;
+    const amount = Math.round(price * rate / 100);
+    const paid = Boolean(order.commissionPaid);
+    const shares = [{
+      slot: 'legacy',
+      label: 'Đơn cũ (30%)',
+      userId: order.assignedToId,
+      userName: order.assignedToName || (mgr ? mgr.name : ''),
+      rate,
+      amount,
+      paid
+    }];
+    return { model, totalRate, price, shares, totalComm: amount, paidComm: paid ? amount : 0, unpaidComm: paid ? 0 : amount, shopShare: Math.max(0, price - amount) };
+  }
+
+  const roleRate = Math.round((totalRate / 3) * 100) / 100;
+  const perShare = Math.round(price * roleRate / 100);
+  const shares = [];
+  if (order.quotedById) {
+    const m = (state.managers || []).find(x => x.id === order.quotedById);
+    shares.push({
+      slot: 'quote',
+      label: 'Kế toán (10%)',
+      userId: order.quotedById,
+      userName: order.quotedBy || (m ? m.name : ''),
+      rate: roleRate,
+      amount: perShare,
+      paid: Boolean(order.quoteCommissionPaid)
+    });
+  }
+  if (order.assignedToId) {
+    const m = (state.managers || []).find(x => x.id === order.assignedToId);
+    shares.push({
+      slot: 'tech',
+      label: 'Kỹ thuật (10%)',
+      userId: order.assignedToId,
+      userName: order.assignedToName || (m ? m.name : ''),
+      rate: roleRate,
+      amount: perShare,
+      paid: Boolean(order.commissionPaid)
+    });
+  }
+  if (order.managerId) {
+    const m = (state.managers || []).find(x => x.id === order.managerId);
+    shares.push({
+      slot: 'manager',
+      label: 'Quản lý (10%)',
+      userId: order.managerId,
+      userName: order.managerName || (m ? m.name : ''),
+      rate: roleRate,
+      amount: perShare,
+      paid: Boolean(order.managerCommissionPaid)
+    });
+  }
+  const totalComm = shares.reduce((s, x) => s + x.amount, 0);
+  const paidComm = shares.reduce((s, x) => s + (x.paid ? x.amount : 0), 0);
+  return {
+    model,
+    totalRate,
+    price,
+    shares,
+    totalComm,
+    paidComm,
+    unpaidComm: totalComm - paidComm,
+    shopShare: Math.max(0, price - totalComm)
+  };
+}
+
+function getClientPayableForMember(order, memberId) {
+  const bd = getClientCommissionBreakdown(order);
+  const matching = bd.shares.filter(s => s.userId === memberId);
+  const unpaidShares = matching.filter(s => !s.paid);
+  return {
+    model: bd.model,
+    shares: matching,
+    unpaidShares,
+    totalAmount: matching.reduce((sum, s) => sum + s.amount, 0),
+    unpaidAmount: unpaidShares.reduce((sum, s) => sum + s.amount, 0),
+    paidAmount: matching.filter(s => s.paid).reduce((sum, s) => sum + s.amount, 0)
+  };
+}
+
 function showToast(msg, type = 'info') {
   const container = document.getElementById('toastContainer');
   const el = document.createElement('div');

@@ -71,23 +71,32 @@ function renderTeamPanel() {
   const mgrEl = document.getElementById('managersList');
   mgrEl.innerHTML = state.managers.map(m => {
     const isSelf = state.session && m.id === state.session.managerId;
-    const rate = m.commissionRate !== null && m.commissionRate !== undefined ? m.commissionRate : (state.settings.commissionRate ?? 30);
+    const normRole = normalizeClientRole(m.role);
+    const defaultTotal = Number(state.settings.commissionRate ?? 30);
+    const perRolePct = Math.round((defaultTotal / 3) * 100) / 100;
     const bankLabel = m.bankCode && m.bankAccountNo ? `${m.bankCode} · ${m.bankAccountNo}` : 'Chưa nhập STK';
-    const isSup = m.role === 'supervisor';
+    const roleScope = normRole === 'owner'
+      ? 'Toàn quyền xưởng + 10% Quản lý'
+      : (normRole === 'technician' ? 'Nhận đơn đã CK để in + 10% Kỹ thuật' : 'Xem file & báo giá + 10% Kế toán');
     return `
       <div class="list-item-box">
         <div>
           <div>
             <strong>${esc(m.name)}</strong> (<code>@${esc(m.username)}</code>)
             <span class="badge ${getRoleBadgeClass(m.role)}">${getRoleDisplayLabel(m.role)}</span>
-            ${isSup ? '<span class="badge badge-gray">Chỉ sắp xếp người in</span>' : `<span class="badge badge-amber">Hoa hồng ${rate}%</span>`}
+            <span class="badge badge-amber">${perRolePct}%/đơn</span>
             ${!m.active ? '<span class="badge badge-gray">Đã khóa</span>' : ''}
           </div>
-          <div class="muted-text">${isSup ? 'Quyền: Sắp xếp người in cho tất cả đơn hàng' : `STK nhận 30%: <code>${esc(bankLabel)}</code>`} • Tạo bởi: ${esc(m.createdBy || 'system')}</div>
+          <div class="muted-text">${roleScope} · STK: <code>${esc(bankLabel)}</code></div>
         </div>
-        <div style="display:flex;gap:6px;">
-          ${!isSup ? `<button class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">STK / %</button>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <button class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">STK / %</button>
           ${!isSelf ? `
+            <select class="status-mini-select" title="Đổi vai trò" onchange="changeManagerRole('${esc(m.id)}', this.value)">
+              <option value="accountant" ${normRole === 'accountant' ? 'selected' : ''}>Kế toán</option>
+              <option value="technician" ${normRole === 'technician' ? 'selected' : ''}>Kỹ thuật</option>
+              <option value="owner" ${normRole === 'owner' ? 'selected' : ''}>Quản lý</option>
+            </select>
             <button class="btn btn-outline btn-xs" onclick="toggleManagerActive('${esc(m.id)}', ${!m.active})">${m.active ? 'Tạm khóa' : 'Mở khóa'}</button>
             <button class="btn btn-danger-outline btn-xs" onclick="deleteManager('${esc(m.id)}')">Thu hồi</button>
           ` : '<span class="muted-text">(Bạn)</span>'}
@@ -95,6 +104,20 @@ function renderTeamPanel() {
       </div>
     `;
   }).join('');
+}
+
+async function changeManagerRole(id, role) {
+  try {
+    await apiFetch('/api/admin/team/' + encodeURIComponent(id), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role })
+    });
+    showToast('Đã cập nhật vai trò thành công!', 'success');
+    await loadManagerDashboard();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
 }
 
 async function revokeInvite(token) {

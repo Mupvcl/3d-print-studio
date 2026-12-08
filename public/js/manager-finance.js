@@ -1,32 +1,43 @@
 // =========================================================
 // COMMISSION 30% & PAYOUT QR LOGIC
 // =========================================================
-async function changeOrderAssignee(orderId, assignedToId) {
+async function changeOrderRoleMember(orderId, fieldName, memberId) {
   try {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ assignedToId })
+      body: JSON.stringify({ [fieldName]: memberId })
     });
-    showToast('Đã cập nhật người phụ trách đơn!', 'success');
+    showToast('Đã cập nhật người phụ trách!', 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
   }
 }
 
-async function toggleOrderCommissionPaid(orderId, newVal) {
+async function toggleOrderSlotCommissionPaid(orderId, slot, newVal) {
+  const field = slot === 'quote'
+    ? 'quoteCommissionPaid'
+    : (slot === 'manager' ? 'managerCommissionPaid' : 'commissionPaid');
   try {
     await apiFetch('/api/admin/orders/' + encodeURIComponent(orderId), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ commissionPaid: newVal })
+      body: JSON.stringify({ [field]: newVal })
     });
-    showToast(newVal ? 'Đã đánh dấu trả hoa hồng 30%!' : 'Đã chuyển về chưa trả hoa hồng.', 'success');
+    showToast(newVal ? 'Đã đánh dấu quyết toán phần hoa hồng này!' : 'Đã chuyển về chưa trả.', 'success');
     await loadManagerDashboard();
   } catch (err) {
     showToast(err.message, 'error');
   }
+}
+
+async function changeOrderAssignee(orderId, assignedToId) {
+  return changeOrderRoleMember(orderId, 'assignedToId', assignedToId);
+}
+
+async function toggleOrderCommissionPaid(orderId, newVal) {
+  return toggleOrderSlotCommissionPaid(orderId, 'tech', newVal);
 }
 
 function getOrderCommissionRate(order) {
@@ -58,15 +69,17 @@ function matchesMonthFilter(iso, mode) {
 function renderCommissionPanel() {
   const filterSel = document.getElementById('commFilterManager');
   if (!filterSel) return;
-  const managerOnly = state.session && state.session.role === 'manager';
+  const ownerView = isOwnerSession();
+  const myId = state.session ? state.session.managerId : '';
   const prevVal = filterSel.value || 'all';
-  if (managerOnly) {
-    filterSel.innerHTML = `<option value="${esc(state.session.managerId)}">${esc(state.session.name)} (Của bạn)</option>`;
-    filterSel.value = state.session.managerId;
+
+  if (!ownerView) {
+    filterSel.innerHTML = `<option value="${esc(myId)}">${esc(state.session ? state.session.name : '')} (Của bạn)</option>`;
+    filterSel.value = myId;
   } else {
-    filterSel.innerHTML = '<option value="all">Tất cả quản lý</option>' +
-      state.managers.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') +
-      '<option value="unassigned">Chưa gán phụ trách</option>';
+    filterSel.innerHTML = '<option value="all">Tất cả thành viên</option>' +
+      state.managers.map(m => `<option value="${esc(m.id)}">${esc(m.name)} (${getRoleDisplayLabel(m.role)})</option>`).join('') +
+      '<option value="unassigned">Thiếu người phụ trách</option>';
     if ([...filterSel.options].some(op => op.value === prevVal)) filterSel.value = prevVal;
   }
 
@@ -75,14 +88,12 @@ function renderCommissionPanel() {
   const paidFilter = document.getElementById('commPaidFilter').value;
   const defaultRate = Number(state.settings.commissionRate ?? 30);
 
-  document.getElementById('commMgrPctLabel').textContent = defaultRate + '%';
+  document.getElementById('commMgrPctLabel').textContent = `${defaultRate}% (10% × 3)`;
   document.getElementById('commShopPctLabel').textContent = (100 - defaultRate) + '%';
 
-  // Completed orders with quotePrice > 0 (so co-managers can see both paid & awaiting-payment orders)
   const completedWithPrice = state.mgrOrders.filter(o =>
     o.isPrinted && Number(o.quotePrice || 0) > 0 && matchesMonthFilter(o.createdAt, monthMode)
   );
-  // Eligible for commission payout: printed AND customer paid
   const eligibleAll = completedWithPrice.filter(o => o.isPaid);
 
   let sumRev = 0;
@@ -91,38 +102,47 @@ function renderCommissionPanel() {
 
   const perMgr = {};
   for (const m of state.managers) {
-    if (m.role === 'supervisor') continue;
-    if (managerOnly && m.id !== state.session.managerId) continue;
+    if (!ownerView && m.id !== myId) continue;
     perMgr[m.id] = {
       mgr: m,
-      rate: m.commissionRate !== null && m.commissionRate !== undefined ? Number(m.commissionRate) : defaultRate,
-      count: 0,
-      rev: 0,
+      roleLabel: getRoleDisplayLabel(m.role),
+      orderIdSet: new Set(),
+      unpaidOrderIdSet: new Set(),
       commTotal: 0,
       commUnpaid: 0,
       commPaid: 0,
-      unpaidIds: []
+      revHandled: 0
     };
   }
 
   for (const o of eligibleAll) {
-    const price = Number(o.quotePrice || 0);
-    const rate = getOrderCommissionRate(o);
-    const comm = Math.round(price * rate / 100);
-    sumRev += price;
-    sumMgrComm += comm;
-    if (!o.commissionPaid) sumUnpaid += comm;
+    const bd = getClientCommissionBreakdown(o);
+    if (ownerView) {
+      sumRev += bd.price;
+      sumMgrComm += bd.totalComm;
+      sumUnpaid += bd.unpaidComm;
+    } else if (myId) {
+      const mine = getClientPayableForMember(o, myId);
+      if (mine.totalAmount > 0) {
+        sumRev += bd.price;
+        sumMgrComm += mine.totalAmount;
+        sumUnpaid += mine.unpaidAmount;
+      }
+    }
 
-    if (o.assignedToId && perMgr[o.assignedToId]) {
-      const bucket = perMgr[o.assignedToId];
-      bucket.count++;
-      bucket.rev += price;
-      bucket.commTotal += comm;
-      if (o.commissionPaid) {
-        bucket.commPaid += comm;
+    for (const sh of bd.shares) {
+      const bucket = perMgr[sh.userId];
+      if (!bucket) continue;
+      if (!bucket.orderIdSet.has(o.id)) {
+        bucket.orderIdSet.add(o.id);
+        bucket.revHandled += bd.price;
+      }
+      bucket.commTotal += sh.amount;
+      if (sh.paid) {
+        bucket.commPaid += sh.amount;
       } else {
-        bucket.commUnpaid += comm;
-        bucket.unpaidIds.push(o.id);
+        bucket.commUnpaid += sh.amount;
+        bucket.unpaidOrderIdSet.add(o.id);
       }
     }
   }
@@ -132,30 +152,30 @@ function renderCommissionPanel() {
   document.getElementById('commMgrTotal').textContent = sumMgrComm.toLocaleString('vi-VN') + ' đ';
   document.getElementById('commUnpaidTotal').textContent = sumUnpaid.toLocaleString('vi-VN') + ' đ';
 
-  // Render per-manager cards
-  const ownerView = isOwnerSession();
   const cardsEl = document.getElementById('commManagersSummary');
   cardsEl.innerHTML = Object.values(perMgr).map(b => {
     const m = b.mgr;
-    const isSelf = state.session && m.id === state.session.managerId;
+    const isSelf = state.session && m.id === myId;
     const hasBank = Boolean(m.bankCode && m.bankAccountNo);
     const canEditBank = ownerView || isSelf;
+    const unpaidIds = Array.from(b.unpaidOrderIdSet);
+    const sharePct = Math.round((defaultRate / 3) * 100) / 100;
     return `
       <div class="comm-mgr-card">
         <div class="comm-mgr-head">
           <div>
-            <div><strong>${esc(m.name)}</strong> <span class="badge ${getRoleBadgeClass(m.role)}">${getRoleDisplayLabel(m.role)}</span></div>
-            <div class="muted-text mono-text">Mức chia: ${b.rate}% · ${hasBank ? esc(m.bankCode + ' ' + m.bankAccountNo) : 'Chưa có STK'}</div>
+            <div><strong>${esc(m.name)}</strong> <span class="badge ${getRoleBadgeClass(m.role)}">${esc(b.roleLabel)}</span></div>
+            <div class="muted-text mono-text">Mức chia quy trình mới: ${sharePct}%/khâu · ${hasBank ? esc(m.bankCode + ' ' + m.bankAccountNo) : 'Chưa có STK'}</div>
           </div>
           ${canEditBank ? `<button type="button" class="btn btn-outline btn-xs" onclick="openManagerBankModal('${esc(m.id)}')">${ownerView ? '✏️ STK / %' : '✏️ Nhập STK'}</button>` : ''}
         </div>
         <div class="comm-metrics">
           <div>
-            <span class="muted-text">Đơn hợp lệ (${b.count})</span>
-            <strong>${b.rev.toLocaleString('vi-VN')} đ</strong>
+            <span class="muted-text">Đơn tham gia (${b.orderIdSet.size})</span>
+            <strong>${b.revHandled.toLocaleString('vi-VN')} đ</strong>
           </div>
           <div>
-            <span class="muted-text">Tổng hoa hồng (${b.rate}%)</span>
+            <span class="muted-text">Tổng hoa hồng</span>
             <strong>${b.commTotal.toLocaleString('vi-VN')} đ</strong>
           </div>
           <div>
@@ -169,10 +189,10 @@ function renderCommissionPanel() {
         </div>
         <div class="comm-actions">
           ${b.commUnpaid > 0 && (ownerView || isSelf) ? `
-            <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(m.id)}', '${esc(b.unpaidIds.join(','))}', ${b.commUnpaid})">
+            <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(m.id)}', '${esc(unpaidIds.join(','))}', ${b.commUnpaid})">
               ${ownerView ? `QR Trả ${b.commUnpaid.toLocaleString('vi-VN')}đ` : `QR Nhận ${b.commUnpaid.toLocaleString('vi-VN')}đ`}
             </button>
-          ` : (b.commUnpaid > 0 ? `<span class="badge badge-amber">Chờ Chủ xưởng CK ${b.commUnpaid.toLocaleString('vi-VN')}đ</span>` : `<span class="badge badge-green">Đã quyết toán hết</span>`)}
+          ` : (b.commUnpaid > 0 ? `<span class="badge badge-amber">Chờ Quản lý CK ${b.commUnpaid.toLocaleString('vi-VN')}đ</span>` : `<span class="badge badge-green">Đã quyết toán hết</span>`)}
         </div>
       </div>
     `;
@@ -180,10 +200,24 @@ function renderCommissionPanel() {
 
   // Render breakdown table
   const filteredRows = completedWithPrice.filter(o => {
-    if (mgrFilter === 'unassigned' && o.assignedToId) return false;
-    else if (mgrFilter !== 'all' && mgrFilter !== 'unassigned' && o.assignedToId !== mgrFilter) return false;
-    if (paidFilter === 'unpaid' && (!o.isPaid || o.commissionPaid)) return false;
-    if (paidFilter === 'paid' && (!o.isPaid || !o.commissionPaid)) return false;
+    const bd = getClientCommissionBreakdown(o);
+    if (!ownerView) {
+      if (!bd.shares.some(s => s.userId === myId)) return false;
+    } else if (mgrFilter === 'unassigned') {
+      const missingSplit = bd.model === 'split_3' && (!o.quotedById || !o.assignedToId || !o.managerId);
+      const missingLegacy = bd.model === 'legacy_30' && !o.assignedToId;
+      if (!missingSplit && !missingLegacy) return false;
+    } else if (mgrFilter !== 'all') {
+      if (!bd.shares.some(s => s.userId === mgrFilter)) return false;
+    }
+
+    const relevantShares = (!ownerView || (mgrFilter !== 'all' && mgrFilter !== 'unassigned'))
+      ? bd.shares.filter(s => s.userId === (ownerView ? mgrFilter : myId))
+      : bd.shares;
+    const allPaidForView = relevantShares.length > 0 && relevantShares.every(s => s.paid);
+
+    if (paidFilter === 'unpaid' && (!o.isPaid || allPaidForView)) return false;
+    if (paidFilter === 'paid' && (!o.isPaid || !allPaidForView)) return false;
     if (paidFilter === 'waiting_customer' && o.isPaid) return false;
     return true;
   });
@@ -195,20 +229,39 @@ function renderCommissionPanel() {
   }
 
   tbody.innerHTML = filteredRows.map(o => {
-    const price = Number(o.quotePrice || 0);
-    const rate = getOrderCommissionRate(o);
-    const comm = Math.round(price * rate / 100);
-    const shop = price - comm;
-    const isSelfOrder = state.session && o.assignedToId === state.session.managerId;
-    const canViewOrderQr = o.isPaid && !o.commissionPaid && o.assignedToId && (ownerView || isSelfOrder);
+    const bd = getClientCommissionBreakdown(o);
+    const viewShares = (!ownerView)
+      ? bd.shares.filter(s => s.userId === myId)
+      : bd.shares;
+    const commShown = viewShares.reduce((s, x) => s + x.amount, 0);
+    const allSettledShown = viewShares.length > 0 && viewShares.every(s => s.paid);
+
+    const roleBadgesHtml = bd.shares.map(sh => {
+      if (!ownerView && sh.userId !== myId) return '';
+      return `<div style="font-size:12px;"><strong>${esc(sh.label)}:</strong> ${esc(sh.userName || 'Chưa có')} <span class="badge ${sh.paid ? 'badge-green' : 'badge-amber'}">${sh.amount.toLocaleString('vi-VN')}đ${sh.paid ? ' ✓' : ''}</span></div>`;
+    }).join('');
+
+    const settleControlsHtml = !o.isPaid
+      ? '<span class="badge badge-gray">Chờ khách TT</span>'
+      : viewShares.map(sh => {
+          const isSelfShare = sh.userId === myId;
+          const statusBtn = ownerView
+            ? `<button type="button" class="done-toggle-btn ${sh.paid ? 'checked' : ''}" onclick="toggleOrderSlotCommissionPaid('${esc(o.id)}', '${esc(sh.slot)}', ${!sh.paid})">${sh.label}: ${sh.paid ? 'Đã trả' : 'Chưa trả'}</button>`
+            : `<span class="badge ${sh.paid ? 'badge-green' : 'badge-amber'}">${sh.label}: ${sh.paid ? 'Đã nhận' : 'Chờ CK'}</span>`;
+          const qrBtn = (!sh.paid && (ownerView || isSelfShare))
+            ? `<button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(sh.userId)}', '${esc(o.id)}', ${sh.amount})">QR ${sh.amount.toLocaleString('vi-VN')}đ</button>`
+            : '';
+          return `<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">${statusBtn}${qrBtn}</div>`;
+        }).join('');
 
     return `
-      <tr class="${o.commissionPaid ? 'row-done' : ''}">
+      <tr class="${allSettledShown ? 'row-done' : ''}">
         <td>
           <div><strong>${esc(o.fileName)}</strong></div>
           <div class="muted-text">${esc(o.studentName)} (${esc(o.studentId)}) • ${esc(o.className)}</div>
           <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">
             <span class="badge badge-green">Đã hoàn thành</span>
+            ${bd.model === 'legacy_30' ? '<span class="badge badge-gray">Đơn cũ 30%</span>' : '<span class="badge badge-blue">Chia 10% × 3</span>'}
             ${o.isPaid
               ? (o.paymentMethod === 'cash'
                 ? '<span class="badge badge-green">Tiền mặt</span>'
@@ -217,27 +270,16 @@ function renderCommissionPanel() {
           </div>
         </td>
         <td>
-          ${o.assignedToName ? `<strong>${esc(o.assignedToName)}</strong> <span class="badge badge-amber">${rate}%</span>` : '<span class="badge badge-red">Chưa gán</span>'}
+          <div style="display:flex;flex-direction:column;gap:3px;">
+            ${roleBadgesHtml || '<span class="badge badge-red">Chưa gán</span>'}
+          </div>
         </td>
-        <td class="mono-text"><strong>${price.toLocaleString('vi-VN')} đ</strong></td>
-        <td class="mono-text">${shop.toLocaleString('vi-VN')} đ</td>
-        <td class="mono-text" style="color:var(--accent-text);"><strong>${comm.toLocaleString('vi-VN')} đ</strong></td>
+        <td class="mono-text"><strong>${bd.price.toLocaleString('vi-VN')} đ</strong></td>
+        <td class="mono-text">${bd.shopShare.toLocaleString('vi-VN')} đ</td>
+        <td class="mono-text" style="color:var(--accent-text);"><strong>${commShown.toLocaleString('vi-VN')} đ</strong></td>
         <td>
           <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
-            ${!o.isPaid ? '<span class="badge badge-gray">Chờ khách TT</span>' : (
-              ownerView ? `
-                <button type="button" class="done-toggle-btn ${o.commissionPaid ? 'checked' : ''}" onclick="toggleOrderCommissionPaid('${esc(o.id)}', ${!o.commissionPaid})">
-                  ${o.commissionPaid ? 'Đã trả ' + rate + '%' : 'Đánh dấu đã trả'}
-                </button>
-              ` : `
-                <span class="badge ${o.commissionPaid ? 'badge-green' : 'badge-amber'}">${o.commissionPaid ? 'Đã nhận ' + rate + '%' : 'Chờ chuyển'}</span>
-              `
-            )}
-            ${canViewOrderQr ? `
-              <button type="button" class="btn btn-primary btn-xs" onclick="openCommissionPayoutModal('${esc(o.assignedToId)}', '${esc(o.id)}', ${comm})">
-                QR ${comm.toLocaleString('vi-VN')}đ
-              </button>
-            ` : ''}
+            ${settleControlsHtml || '<span class="badge badge-gray">Chưa chia</span>'}
           </div>
         </td>
       </tr>
@@ -463,15 +505,16 @@ function computeFinanceSnapshot() {
   let paidCommission = 0;
 
   const enrichedPaid = paidOrders.map(o => {
-    const price = Number(o.quotePrice || 0);
-    const rate = o.assignedToId ? getOrderCommissionRate(o) : 0;
-    const comm = o.assignedToId ? Math.round(price * rate / 100) : 0;
-    const shopNet = Math.max(0, price - comm);
+    const bd = getClientCommissionBreakdown(o);
+    const price = bd.price;
+    const comm = bd.totalComm;
+    const rate = price > 0 ? Math.round((comm / price) * 1000) / 10 : 0;
+    const shopNet = bd.shopShare;
     grossTotal += price;
     totalCommission += comm;
     if (o.paymentMethod === 'cash') cashNetIncome += shopNet;
     else transferNetIncome += shopNet;
-    if (o.commissionPaid) paidCommission += comm;
+    paidCommission += bd.paidComm;
     return { o, price, rate, comm, shopNet };
   });
 
