@@ -341,4 +341,100 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
     headers: { Authorization: `Bearer ${supToken}` }
   });
   assert.equal(supForbiddenDelete.status, 403);
+
+  // 9. Manager role isolation: can ONLY view & operate on orders assigned to themselves
+  const mkMgr2Res = await fetch(`${baseUrl}/api/admin/team/create`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Thợ In 2', username: 'printer2', password: 'pass1234', role: 'manager' })
+  });
+  assert.equal(mkMgr2Res.status, 200);
+  const { manager: printerMgr2 } = await mkMgr2Res.json();
+
+  // Assign createdOrder to printerMgr2; create a second order and assign it to printerMgr
+  const assignOtherRes = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assignedToId: printerMgr2.id })
+  });
+  assert.equal(assignOtherRes.status, 200);
+
+  const ownSubRes = await fetch(`${baseUrl}/api/public/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      className: 'MD19301',
+      studentId: 'PH99999',
+      studentName: 'Le Van C',
+      customerEmail: 'levanc@fpt.edu.vn',
+      material: 'PLA',
+      items: [{ fileName: 'bracket.stl', driveLink: 'https://drive.google.com/file/d/own999/view', quantity: 1 }]
+    })
+  });
+  assert.equal(ownSubRes.status, 200);
+  const { orders: [ownOrder] } = await ownSubRes.json();
+
+  const assignOwnRes = await fetch(`${baseUrl}/api/admin/orders/${ownOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assignedToId: printerMgr.id })
+  });
+  assert.equal(assignOwnRes.status, 200);
+
+  const mgr1Login = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'printer1', password: 'pass1234' })
+  });
+  const { token: mgr1Token, session: mgr1Session } = await mgr1Login.json();
+  assert.equal(mgr1Session.role, 'manager');
+
+  const mgr1DashRes = await fetch(`${baseUrl}/api/admin/dashboard`, {
+    headers: { Authorization: `Bearer ${mgr1Token}` }
+  });
+  assert.equal(mgr1DashRes.status, 200);
+  const mgr1Dash = await mgr1DashRes.json();
+  assert.deepEqual(mgr1Dash.orders.map((o) => o.id), [ownOrder.id]);
+  assert.deepEqual(mgr1Dash.expenses, []);
+
+  // Allowed on own assigned order
+  const mgr1PatchOwn = await fetch(`${baseUrl}/api/admin/orders/${ownOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quotePrice: 30000, status: 'printing' })
+  });
+  assert.equal(mgr1PatchOwn.status, 200);
+
+  // Forbidden on another manager's order (PATCH, DELETE, download, bulk, classes)
+  const mgr1PatchOther = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'printing' })
+  });
+  assert.equal(mgr1PatchOther.status, 403);
+
+  const mgr1DeleteOther = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${mgr1Token}` }
+  });
+  assert.equal(mgr1DeleteOther.status, 403);
+
+  const mgr1DlOther = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}/download`, {
+    headers: { Authorization: `Bearer ${mgr1Token}` }
+  });
+  assert.equal(mgr1DlOther.status, 403);
+
+  const mgr1BulkMixed = await fetch(`${baseUrl}/api/admin/orders/bulk`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'mark_printing', ids: [ownOrder.id, createdOrder.id] })
+  });
+  assert.equal(mgr1BulkMixed.status, 403);
+
+  const mgr1CreateClass = await fetch(`${baseUrl}/api/admin/classes`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'NEW_CLASS' })
+  });
+  assert.equal(mgr1CreateClass.status, 403);
 });
