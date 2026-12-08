@@ -859,9 +859,10 @@
                   <details style="font-size:12.5px;color:var(--ink-secondary);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;">
                     <summary style="cursor:pointer;font-weight:600;color:var(--ink);">Hướng dẫn cài đặt trên Android</summary>
                     <ol style="margin:8px 0 0 18px;display:flex;flex-direction:column;gap:5px;line-height:1.45;">
-                      <li>Tải app <strong>MacroDroid</strong> hoặc <strong>Automate</strong> trên CH Play.</li>
-                      <li>Bắt thông báo từ app ngân hàng (hệ thống tự nhận mã <code>ORD|HOA HONG|HH</code>).</li>
-                      <li>Gửi HTTP <strong>POST</strong> tới Link Webhook ở trên với <code>Content-Type: application/json</code> và Body <code>{"text":"{not_title} {notification}"}</code>.</li>
+                      <li>Tải app <strong>MacroDroid</strong> trên CH Play → tắt <strong>Tối ưu hóa pin (Không hạn chế)</strong> cho cả MacroDroid và app ngân hàng (VCB/MB).</li>
+                      <li>Trigger: <strong>Notification Received</strong> → chọn đúng app ngân hàng (gợi ý thêm điều kiện chữ chứa <code>+</code> hoặc <code>VND</code> để tránh thông báo rỗng).</li>
+                      <li>Action: gửi HTTP <strong>POST</strong> tới Link Webhook ở trên với <code>Content-Type: application/json</code> và Body:
+                        <br/>• MacroDroid: <code>{"text":"[not_title] [notification]"}</code> (hoặc <code>{"text":"{not_title} {notification}"}</code> trên Automate).</li>
                     </ol>
                   </details>
                 </div>
@@ -1372,11 +1373,11 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js"></script>
-  <script defer src="/js/core.js?v=20261207g"></script>
-  <script defer src="/js/customer.js?v=20261207g"></script>
-  <script defer src="/js/manager-orders.js?v=20261207g"></script>
-  <script defer src="/js/manager-finance.js?v=20261207g"></script>
-  <script defer src="/js/manager-settings.js?v=20261207g"></script>
-  <script defer src="/js/main.js?v=20261207g"></script>
+  <script defer src="/js/core.js?v=20261208a"></script>
+  <script defer src="/js/customer.js?v=20261208a"></script>
+  <script defer src="/js/manager-orders.js?v=20261208a"></script>
+  <script defer src="/js/manager-finance.js?v=20261208a"></script>
+  <script defer src="/js/manager-settings.js?v=20261208a"></script>
+  <script defer src="/js/main.js?v=20261208a"></script>
 </body>
 </html>
