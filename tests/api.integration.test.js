@@ -280,161 +280,194 @@ test('End-to-end API flow: scrypt login upgrade, Bearer auth, strict class, webh
   assert.equal(errBody2.errorMailResult, null);
   assert.equal(sentErrorEmails.length, 1);
 
-  // 8. Supervisor role: can ONLY assign printer (assignedToId), all other mutations blocked (403)
-  const mkMgrRes = await fetch(`${baseUrl}/api/admin/team/create`, {
+  // 8. 3-Role Workflow (Quản lý owner + Kế toán accountant + Kỹ thuật technician) & 10%/10%/10% Split Commission
+  const mkAccRes = await fetch(`${baseUrl}/api/admin/team/create`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Thợ In 1', username: 'printer1', password: 'pass1234', role: 'manager' })
+    body: JSON.stringify({ name: 'Kế Toán A', username: 'ketoana', password: 'pass1234', role: 'accountant' })
   });
-  assert.equal(mkMgrRes.status, 200);
-  const { manager: printerMgr } = await mkMgrRes.json();
+  assert.equal(mkAccRes.status, 200);
+  const { manager: acctUser } = await mkAccRes.json();
+  assert.equal(acctUser.role, 'accountant');
 
-  const mkSupRes = await fetch(`${baseUrl}/api/admin/team/create`, {
+  const mkTechRes = await fetch(`${baseUrl}/api/admin/team/create`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Giám Sát 1', username: 'giamsat1', password: 'pass1234', role: 'supervisor' })
+    body: JSON.stringify({ name: 'Kỹ Thuật B', username: 'kythuatb', password: 'pass1234', role: 'technician' })
   });
-  assert.equal(mkSupRes.status, 200);
-  const supLogin = await fetch(`${baseUrl}/api/auth/login`, {
+  assert.equal(mkTechRes.status, 200);
+  const { manager: techUser } = await mkTechRes.json();
+  assert.equal(techUser.role, 'technician');
+
+  const mkTech2Res = await fetch(`${baseUrl}/api/admin/team/create`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Kỹ Thuật C', username: 'kythuatc', password: 'pass1234', role: 'technician' })
+  });
+  assert.equal(mkTech2Res.status, 200);
+
+  const acctLogin = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'giamsat1', password: 'pass1234' })
+    body: JSON.stringify({ username: 'ketoana', password: 'pass1234' })
   });
-  const { token: supToken, session: supSession } = await supLogin.json();
-  assert.equal(supSession.role, 'supervisor');
+  const { token: acctToken } = await acctLogin.json();
 
-  // Supervisor CAN assign printer individually & in bulk
-  const supAssign = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedToId: printerMgr.id })
-  });
-  assert.equal(supAssign.status, 200);
-  const supAssignBody = await supAssign.json();
-  assert.equal(supAssignBody.order.assignedToId, printerMgr.id);
-  assert.equal(supAssignBody.order.assignedToName, 'Thợ In 1');
-
-  const supBulkAssign = await fetch(`${baseUrl}/api/admin/orders/bulk`, {
+  const techLogin = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'assign_printer', ids: [createdOrder.id], assignedToId: '' })
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'kythuatb', password: 'pass1234' })
   });
-  assert.equal(supBulkAssign.status, 200);
+  const { token: techToken } = await techLogin.json();
 
-  // Supervisor CANNOT edit price, status, delete, classes, or run mark_done bulk
-  const supForbiddenQuote = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ quotePrice: 99000 })
-  });
-  assert.equal(supForbiddenQuote.status, 403);
-
-  const supForbiddenBulk = await fetch(`${baseUrl}/api/admin/orders/bulk`, {
+  const tech2Login = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${supToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'mark_done', ids: [createdOrder.id] })
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'kythuatc', password: 'pass1234' })
   });
-  assert.equal(supForbiddenBulk.status, 403);
+  const { token: tech2Token } = await tech2Login.json();
 
-  const supForbiddenDelete = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${supToken}` }
-  });
-  assert.equal(supForbiddenDelete.status, 403);
-
-  // 9. Manager role isolation: can ONLY view & operate on orders assigned to themselves
-  const mkMgr2Res = await fetch(`${baseUrl}/api/admin/team/create`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Thợ In 2', username: 'printer2', password: 'pass1234', role: 'manager' })
-  });
-  assert.equal(mkMgr2Res.status, 200);
-  const { manager: printerMgr2 } = await mkMgr2Res.json();
-
-  // Assign createdOrder to printerMgr2; create a second order and assign it to printerMgr
-  const assignOtherRes = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedToId: printerMgr2.id })
-  });
-  assert.equal(assignOtherRes.status, 200);
-
-  const ownSubRes = await fetch(`${baseUrl}/api/public/orders`, {
+  // Customer submits a new split_3 order (auto-assigned managerId = primary owner)
+  const splitSubRes = await fetch(`${baseUrl}/api/public/orders`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       className: 'MD19301',
-      studentId: 'PH99999',
-      studentName: 'Le Van C',
-      customerEmail: 'levanc@fpt.edu.vn',
+      studentId: 'PH88888',
+      studentName: 'Tran Thi B',
+      customerEmail: 'tranthib@fpt.edu.vn',
       material: 'PLA',
-      items: [{ fileName: 'bracket.stl', driveLink: 'https://drive.google.com/file/d/own999/view', quantity: 1 }]
+      items: [{ fileName: 'bracket.stl', driveLink: 'https://drive.google.com/file/d/split888/view', quantity: 1 }]
     })
   });
-  assert.equal(ownSubRes.status, 200);
-  const { orders: [ownOrder] } = await ownSubRes.json();
+  assert.equal(splitSubRes.status, 200);
+  const { orders: [splitOrder] } = await splitSubRes.json();
+  assert.equal(splitOrder.commissionModel, 'split_3');
+  assert.equal(splitOrder.managerId, dbApi.state.managers[0].id);
 
-  const assignOwnRes = await fetch(`${baseUrl}/api/admin/orders/${ownOrder.id}`, {
+  // Accountant quotes unpaid order (auto-stamps quotedById), CANNOT mark paid or on_bed
+  const acctQuoteRes = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${acctToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quotePrice: 100000, weightGrams: 50, printHours: 2 })
+  });
+  assert.equal(acctQuoteRes.status, 200);
+  const acctQuoteBody = await acctQuoteRes.json();
+  assert.equal(acctQuoteBody.order.quotedById, acctUser.id);
+  assert.equal(acctQuoteBody.order.quotedBy, 'Kế Toán A');
+
+  const acctForbiddenPaid = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${acctToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isPaid: true })
+  });
+  assert.equal(acctForbiddenPaid.status, 403);
+
+  const acctForbiddenPrint = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${acctToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'on_bed' })
+  });
+  assert.equal(acctForbiddenPrint.status, 403);
+
+  // Technician sees unpaid order for estimation, CANNOT move unpaid order onto bed (403)
+  const techForbiddenUnpaid = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${techToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'on_bed' })
+  });
+  assert.equal(techForbiddenUnpaid.status, 403);
+
+  // Only Owner confirms payment
+  const ownerPayRes = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ assignedToId: printerMgr.id })
+    body: JSON.stringify({ paymentMethod: 'transfer' })
   });
-  assert.equal(assignOwnRes.status, 200);
+  assert.equal(ownerPayRes.status, 200);
 
-  const mgr1Login = await fetch(`${baseUrl}/api/auth/login`, {
+  // Accountant CANNOT edit price once paid (403)
+  const acctForbiddenAfterPaid = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${acctToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ quotePrice: 120000 })
+  });
+  assert.equal(acctForbiddenAfterPaid.status, 403);
+
+  // Technician B puts paid order on_bed & done (auto-claims assignedToId = techUser.id)
+  const techBedRes = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${techToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'on_bed' })
+  });
+  assert.equal(techBedRes.status, 200);
+  const techBedBody = await techBedRes.json();
+  assert.equal(techBedBody.order.assignedToId, techUser.id);
+
+  // Another Technician C cannot steal/modify an order already claimed by Technician B
+  const tech2Hijack = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${tech2Token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'done' })
+  });
+  assert.equal(tech2Hijack.status, 403);
+
+  const techDoneRes = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${techToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isPrinted: true })
+  });
+  assert.equal(techDoneRes.status, 200);
+
+  // Verify 10% Accountant (10,000đ) settled via webhook without settling Tech or Owner's 10%
+  const commAcctWh = await fetch(`${baseUrl}/api/webhooks/bank-notify`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'printer1', password: 'pass1234' })
+    headers: { 'Content-Type': 'application/json', 'x-webhook-secret': 'sec_test_123' },
+    body: JSON.stringify({
+      text: `TK 0123 GD +10,000VND ND: HH ketoana ${splitOrder.id} 08/12`,
+      txId: 'TX-COMM-ACCT-1'
+    })
   });
-  const { token: mgr1Token, session: mgr1Session } = await mgr1Login.json();
-  assert.equal(mgr1Session.role, 'manager');
+  assert.equal(commAcctWh.status, 200);
+  const commAcctWhJson = await commAcctWh.json();
+  assert.equal(commAcctWhJson.settled, true);
 
-  const mgr1DashRes = await fetch(`${baseUrl}/api/admin/dashboard`, {
-    headers: { Authorization: `Bearer ${mgr1Token}` }
+  const afterAcct = dbApi.state.orders.find((x) => x.id === splitOrder.id);
+  assert.equal(afterAcct.quoteCommissionPaid, true);
+  assert.equal(afterAcct.commissionPaid, false);
+  assert.equal(afterAcct.managerCommissionPaid, false);
+
+  // Settle Technician share (10,000đ) via commission/settle; Owner share stays unpaid until settled
+  const settleTechRes = await fetch(`${baseUrl}/api/admin/commission/settle`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ managerId: techUser.id, orderIds: [splitOrder.id] })
   });
-  assert.equal(mgr1DashRes.status, 200);
-  const mgr1Dash = await mgr1DashRes.json();
-  assert.deepEqual(mgr1Dash.orders.map((o) => o.id), [ownOrder.id]);
-  assert.deepEqual(mgr1Dash.expenses, []);
+  assert.equal(settleTechRes.status, 200);
 
-  // Allowed on own assigned order
-  const mgr1PatchOwn = await fetch(`${baseUrl}/api/admin/orders/${ownOrder.id}`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ quotePrice: 30000, status: 'printing' })
+  const techStatusRes = await fetch(`${baseUrl}/api/admin/commission/status?managerId=${techUser.id}&orderIds=${splitOrder.id}`, {
+    headers: { Authorization: `Bearer ${techToken}` }
   });
-  assert.equal(mgr1PatchOwn.status, 200);
+  const techStatusJson = await techStatusRes.json();
+  assert.equal(techStatusJson.settled, true);
+  assert.equal(dbApi.state.orders.find((x) => x.id === splitOrder.id).managerCommissionPaid, false);
 
-  // Forbidden on another manager's order (PATCH, DELETE, download, bulk, classes)
-  const mgr1PatchOther = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status: 'printing' })
+  // Verify Accountant/Tech cannot access other member's status or delete orders or create classes
+  const techForbiddenOtherStatus = await fetch(`${baseUrl}/api/admin/commission/status?managerId=${acctUser.id}`, {
+    headers: { Authorization: `Bearer ${techToken}` }
   });
-  assert.equal(mgr1PatchOther.status, 403);
+  assert.equal(techForbiddenOtherStatus.status, 403);
 
-  const mgr1DeleteOther = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}`, {
+  const techForbiddenDelete = await fetch(`${baseUrl}/api/admin/orders/${splitOrder.id}`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${mgr1Token}` }
+    headers: { Authorization: `Bearer ${techToken}` }
   });
-  assert.equal(mgr1DeleteOther.status, 403);
+  assert.equal(techForbiddenDelete.status, 403);
 
-  const mgr1DlOther = await fetch(`${baseUrl}/api/admin/orders/${createdOrder.id}/download`, {
-    headers: { Authorization: `Bearer ${mgr1Token}` }
-  });
-  assert.equal(mgr1DlOther.status, 403);
-
-  const mgr1BulkMixed = await fetch(`${baseUrl}/api/admin/orders/bulk`, {
+  const acctCreateClass = await fetch(`${baseUrl}/api/admin/classes`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'mark_printing', ids: [ownOrder.id, createdOrder.id] })
-  });
-  assert.equal(mgr1BulkMixed.status, 403);
-
-  const mgr1CreateClass = await fetch(`${baseUrl}/api/admin/classes`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${mgr1Token}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${acctToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: 'NEW_CLASS' })
   });
-  assert.equal(mgr1CreateClass.status, 403);
+  assert.equal(acctCreateClass.status, 403);
 });
