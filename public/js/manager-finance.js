@@ -58,11 +58,17 @@ function matchesMonthFilter(iso, mode) {
 function renderCommissionPanel() {
   const filterSel = document.getElementById('commFilterManager');
   if (!filterSel) return;
+  const managerOnly = state.session && state.session.role === 'manager';
   const prevVal = filterSel.value || 'all';
-  filterSel.innerHTML = '<option value="all">Tất cả quản lý</option>' +
-    state.managers.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') +
-    '<option value="unassigned">Chưa gán phụ trách</option>';
-  if ([...filterSel.options].some(op => op.value === prevVal)) filterSel.value = prevVal;
+  if (managerOnly) {
+    filterSel.innerHTML = `<option value="${esc(state.session.managerId)}">${esc(state.session.name)} (Của bạn)</option>`;
+    filterSel.value = state.session.managerId;
+  } else {
+    filterSel.innerHTML = '<option value="all">Tất cả quản lý</option>' +
+      state.managers.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('') +
+      '<option value="unassigned">Chưa gán phụ trách</option>';
+    if ([...filterSel.options].some(op => op.value === prevVal)) filterSel.value = prevVal;
+  }
 
   const monthMode = document.getElementById('commMonthFilter').value;
   const mgrFilter = filterSel.value;
@@ -86,6 +92,7 @@ function renderCommissionPanel() {
   const perMgr = {};
   for (const m of state.managers) {
     if (m.role === 'supervisor') continue;
+    if (managerOnly && m.id !== state.session.managerId) continue;
     perMgr[m.id] = {
       mgr: m,
       rate: m.commissionRate !== null && m.commissionRate !== undefined ? Number(m.commissionRate) : defaultRate,

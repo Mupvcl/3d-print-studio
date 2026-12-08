@@ -54,6 +54,10 @@ function isSupervisorSession() {
   return Boolean(state.session && state.session.role === 'supervisor');
 }
 
+function isManagerOnlySession() {
+  return Boolean(state.session && state.session.role === 'manager');
+}
+
 function canAssignPrinterSession() {
   return isOwnerSession() || isSupervisorSession();
 }
@@ -75,10 +79,10 @@ function showManagerDashboardUI() {
 
   // Enforce role-based UI visibility
   document.getElementById('subtabCommission')?.classList.toggle('hidden', isSupervisor);
-  document.getElementById('subtabFinance')?.classList.toggle('hidden', isSupervisor);
+  document.getElementById('subtabFinance')?.classList.toggle('hidden', !isOwner);
   document.getElementById('subtabTeam').classList.toggle('hidden', !isOwner);
-  document.getElementById('btnAddClass')?.classList.toggle('hidden', isSupervisor);
-  document.getElementById('btnRenameCurrentClass')?.classList.toggle('hidden', isSupervisor);
+  document.getElementById('btnAddClass')?.classList.toggle('hidden', !isOwner);
+  document.getElementById('btnRenameCurrentClass')?.classList.toggle('hidden', !isOwner);
   document.getElementById('settingsQuickBar')?.classList.toggle('hidden', isSupervisor);
   document.getElementById('myBankSection')?.classList.toggle('hidden', isSupervisor);
   document.getElementById('ownerBankPricingSection')?.classList.toggle('hidden', !isOwner);
@@ -103,10 +107,10 @@ function showManagerDashboardUI() {
       btn.classList.remove('hidden');
     }
   });
-  if (!isOwner && state.mgrSubtab === 'team') {
+  if (!isOwner && (state.mgrSubtab === 'team' || state.mgrSubtab === 'finance')) {
     switchManagerSubtab('orders');
   }
-  if (isSupervisor && (state.mgrSubtab === 'commission' || state.mgrSubtab === 'finance' || state.mgrSubtab === 'team')) {
+  if (isSupervisor && state.mgrSubtab === 'commission') {
     switchManagerSubtab('orders');
   }
 }
@@ -269,11 +273,13 @@ function renderManagerClassSidebar() {
   const listEl = document.getElementById('mgrClassList');
   const totalCount = state.mgrOrders.length;
   const totalDone = state.mgrOrders.filter(o => o.isPrinted).length;
+  const managerOnly = isManagerOnlySession();
+  const ownerOnly = isOwnerSession();
 
   let html = `
     <div class="mgr-class-item ${state.mgrSelectedClassId === 'all' ? 'active' : ''}" onclick="selectManagerClass('all')">
       <div>
-        <div class="mgr-class-name">Tất cả các lớp</div>
+        <div class="mgr-class-name">${managerOnly ? 'Đơn bạn quản lý' : 'Tất cả các lớp'}</div>
         <div class="mgr-class-meta">${totalCount} đơn • ${totalDone} xong</div>
       </div>
     </div>
@@ -281,6 +287,7 @@ function renderManagerClassSidebar() {
 
   for (const c of state.classes) {
     const clsOrders = state.mgrOrders.filter(o => o.classId === c.id);
+    if (managerOnly && clsOrders.length === 0) continue;
     const doneCnt = clsOrders.filter(o => o.isPrinted).length;
     html += `
       <div class="mgr-class-item ${state.mgrSelectedClassId === c.id ? 'active' : ''}" onclick="selectManagerClass('${esc(c.id)}')">
@@ -288,7 +295,7 @@ function renderManagerClassSidebar() {
           <div class="mgr-class-name">${esc(c.name)}</div>
           <div class="mgr-class-meta">${clsOrders.length} đơn • ${doneCnt} xong</div>
         </div>
-        ${!isSupervisorSession() ? `
+        ${ownerOnly ? `
           <div class="mgr-class-actions" onclick="event.stopPropagation()">
             <button class="btn btn-outline btn-xs" title="Đổi tên lớp" onclick="openRenameClassModal('${esc(c.id)}')">Sửa</button>
             ${clsOrders.length === 0 ? `<button class="btn btn-danger-outline btn-xs" title="Xóa lớp trống" onclick="deleteClass('${esc(c.id)}')">Xóa</button>` : ''}
@@ -300,8 +307,14 @@ function renderManagerClassSidebar() {
   listEl.innerHTML = html;
 
   const currentCls = state.classes.find(c => c.id === state.mgrSelectedClassId);
-  document.getElementById('currentClassHeading').textContent = currentCls ? ('Lớp: ' + currentCls.name) : 'Tất cả các lớp';
-  document.getElementById('btnRenameCurrentClass').classList.toggle('hidden', !currentCls || isSupervisorSession());
+  if (managerOnly) {
+    document.getElementById('currentClassHeading').textContent = currentCls
+      ? (`Lớp: ${currentCls.name} (Chỉ đơn bạn quản lý)`)
+      : 'Đơn bạn quản lý';
+  } else {
+    document.getElementById('currentClassHeading').textContent = currentCls ? ('Lớp: ' + currentCls.name) : 'Tất cả các lớp';
+  }
+  document.getElementById('btnRenameCurrentClass').classList.toggle('hidden', !currentCls || !ownerOnly);
 }
 
 function selectManagerClass(clsId) {
@@ -341,7 +354,10 @@ function renderManagerOrders() {
   });
 
   if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state">Không có đơn in nào trong mục này.</div></td></tr>';
+    const emptyMsg = isManagerOnlySession() && state.mgrOrders.length === 0
+      ? 'Chưa có đơn hàng nào được phân công cho tên của bạn.'
+      : 'Không có đơn in nào trong mục này.';
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">${emptyMsg}</div></td></tr>`;
     return;
   }
 
